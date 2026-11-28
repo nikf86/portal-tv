@@ -1,0 +1,16 @@
+{
+  "domain": "portal_tv",
+  "name": "Portal TV",
+  "codeowners": [
+    "@nikf86"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/nikf86/portal-tv",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/nikf86/portal-tv/issues",
+  "requirements": [
+    "adb-shell[async]>=0.4.4"
+  ],
+  "version": "2.4.0"
+}

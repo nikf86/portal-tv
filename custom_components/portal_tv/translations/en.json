@@ -1,0 +1,191 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to your Portal TV",
+        "description": "Home Assistant talks to the Portal over **ADB** (Android Debug Bridge). Turn it on once, in two parts:\n\n**1. On the Portal**, with the remote: **Settings → Debug → ADB Enabled**. Enter your PIN if asked.\n\n**2. On a computer** with the Android platform tools (they provide `adb`):\n1. Connect the Portal to the computer with a USB-C cable (port on the back).\n2. Run `adb devices`, and select **Allow** on the TV.\n3. Run `adb tcpip 5555`. This lets the Portal accept ADB over Wi-Fi.\n4. Unplug the cable.\n\n⚠️ **Part 2 is undone every time the Portal restarts.** Repeat it after a restart. Part 1 stays on.\n\nThen enter the Portal's IP address below. It is in your router's list of devices.",
+        "data": {
+          "host": "IP address",
+          "advanced": "Change advanced settings"
+        },
+        "data_description": {
+          "host": "For example 192.168.1.50. Just the address, no port.",
+          "advanced": "Leave this off. It is only for a non-standard port or a specific security key file; both are handled for you."
+        }
+      },
+      "advanced": {
+        "title": "Advanced connection settings",
+        "description": "Only change these if the standard settings did not work.\n\n**Port** is 5555 unless you deliberately used a different one with `adb tcpip`.\n\n**Security key file** is how Home Assistant proves who it is to the Portal — much like an SSH key. You normally do not touch this:\n\n• If you already use the **Android Debug Bridge (androidtv)** integration, point this at the same file. The Portal has already approved that key, so nothing appears on the TV.\n\n• Otherwise leave it as it is. A new key is created automatically, and the Portal may show an *\"Allow USB debugging?\"* box you need to accept on the TV screen the first time.",
+        "data": {
+          "port": "Port",
+          "adbkey": "Security key file"
+        },
+        "data_description": {
+          "port": "5555 unless you changed it.",
+          "adbkey": "Full path to the key file on your Home Assistant machine."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Portal.\n\n• **Did it restart?** Then ADB over Wi-Fi is off again: connect it to a computer, run `adb tcpip 5555`, unplug, and try again.\n• Is **Settings → Debug → ADB Enabled** on?\n• Is the TV showing **Allow USB debugging?** Select Allow and try again.\n• Check the IP address and that the Portal is switched on.",
+      "unknown": "Something unexpected went wrong. Check the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This Portal is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Portal TV settings",
+        "menu_options": {
+          "contacts": "Contacts",
+          "connection": "Connection",
+          "voice": "Voice assistants",
+          "workflow": "Call steps and timing"
+        },
+        "description": "Contacts are added on the **Portal TV** device page: Facebook name, Nickname, then Save contact.",
+        "menu_option_descriptions": {
+          "contacts": "See your saved contacts and remove the ones you no longer want.",
+          "connection": "How often to check for a ringing call.",
+          "voice": "Use the call switches from Alexa, Google or Assist.",
+          "workflow": "Every step of a call, with its pauses. Only change these if calls fail."
+        }
+      },
+      "contacts": {
+        "title": "Contacts",
+        "description": "Every saved contact has **two switches** on the *Portal TV Contacts* device: one to call them, one to add them to a call in progress.\n\n{contacts}\n\nTick a contact below to remove both of its switches. Nothing changes on the Portal itself, and you can save the same person again at any time.\n\nTo **add** a contact, use Facebook name, Nickname and Save contact on the *Portal TV* device page.",
+        "data": {
+          "remove_contacts": "Select contacts to remove"
+        }
+      },
+      "connection": {
+        "title": "Connection",
+        "description": "How often Home Assistant asks the Portal whether a call is happening.\n\nThis is the only thing the integration does when nobody has pressed anything, and it drives the **State** sensor — so it decides how quickly an incoming call is noticed. Set it low if you answer calls automatically. Each check is one quick command over ADB.\n\nState reports one of:\n\n• **ringing** — a call is coming in\n• **in_call** — a call is connected\n• **idle** — no call\n\nIt shows *unavailable* when the Portal cannot be reached, and *unknown* while nothing has been read yet.\n\nSet 0 to stop asking entirely; State then stops updating and automatic answering will not work.",
+        "data": {
+          "scan_interval": "Seconds between checks"
+        }
+      },
+      "voice": {
+        "title": "Voice assistants",
+        "description": "Alexa, Google and Assist can use these. Say *\"turn on {example}\"* to start a call; the switch turns itself off when the call is up.\n\n```\n{recommended}\n```\n\nAdd-to-call switches, only useful during a call:\n\n```\n{optional}\n```\n\n⚠️ Once exposed, rename them inside the assistant's own app to something that can't clash with its built-in commands. Names with words like *call*, *answer*, *end*, *home* or *contact* are often taken by the assistant's own phone or smart-home features."
+      },
+      "workflow": {
+        "title": "Call steps and timing",
+        "description": "The outgoing call, step by step, exactly as it is sent to the Portal.\n\n```\n{workflow}\n```\n\n`<- 06` on a line points at the box below with that number. `WAIT` is a pause after the action above it; `every 0.5 s x6` on a check is how long it waits between looks and how many looks it takes before the flow gives up.\n\n**06 and 07 are measured, not padding.** At 0.2 s the search field comes up highlighted rather than open and the name goes nowhere. **08** matters too: the search tab lists recent contacts before you type, so too short a settle lets the results check pass on the old list and the tap that follows hits the wrong row.\n\nChanges apply to the next call. Nothing reloads.",
+        "data": {
+          "open_home": "01  After HOME",
+          "open_back": "02  After BACK",
+          "open_down": "03  After DOWN",
+          "open_ok": "04  After OK",
+          "nav_up": "05  After the UP that reaches the tab bar",
+          "tab_settle": "06  After the search-tab tap (measured — 0.5 s)",
+          "field_settle": "07  After the search-field tap (measured — 0.5 s)",
+          "type_settle": "08  After typing the name",
+          "poll_contacts": "09  Poll — Contacts in front",
+          "poll_search_tab": "10  Poll — search tab open",
+          "poll_results": "11  Poll — search results",
+          "poll_card": "12  Poll — contact card",
+          "poll_call": "13  Poll — call active"
+        }
+      }
+    }
+  },
+  "services": {
+    "call_contact": {
+      "name": "Call contact",
+      "description": "Start a video call to a Facebook contact.",
+      "fields": {
+        "name": {
+          "name": "Contact name",
+          "description": "Facebook name as it appears in the Portal's Contacts list."
+        }
+      }
+    },
+    "add_to_call": {
+      "name": "Add contact to call",
+      "description": "Bring another contact into the call already in progress.",
+      "fields": {
+        "name": {
+          "name": "Contact name",
+          "description": "Facebook name as it appears in the Portal's Contacts list."
+        }
+      }
+    },
+    "answer_call": {
+      "name": "Answer incoming call",
+      "description": "Answer a call that is currently ringing."
+    },
+    "end_call": {
+      "name": "End call",
+      "description": "Hang up the call in progress."
+    },
+    "remove_contact": {
+      "name": "Remove saved contact",
+      "description": "Forget a saved contact and remove its switches.",
+      "fields": {
+        "name": {
+          "name": "Contact name",
+          "description": "The saved contact to forget."
+        }
+      }
+    },
+    "reconnect": {
+      "name": "Reconnect",
+      "description": "Drop and re-open the ADB connection."
+    },
+    "diagnostics": {
+      "name": "Diagnostics snapshot",
+      "description": "Read every gating signal at once and show them in a notification."
+    },
+    "save_contact": {
+      "name": "Save contact",
+      "description": "Save a contact so it gets its own Call and Add to call switches.",
+      "fields": {
+        "name": {
+          "name": "Facebook name",
+          "description": "Exactly as it appears in the Portal's Contacts list."
+        },
+        "nickname": {
+          "name": "Nickname",
+          "description": "Optional short name used to label the switches."
+        }
+      }
+    },
+    "press_key": {
+      "name": "Press a remote key",
+      "description": "Send one remote-control keypress to the Portal.",
+      "fields": {
+        "key": {
+          "name": "Key",
+          "description": "up, down, left, right, select, tab, home or back."
+        }
+      }
+    },
+    "restart_contacts": {
+      "name": "Restart Contacts app",
+      "description": "Stop the Portal's Contacts app. Use when the Portal feels sluggish. Does not clear app data and does not sign anyone out."
+    },
+    "screenshot": {
+      "name": "Take screenshot",
+      "description": "Save what the Portal shows right now to Media, in the portal_tv folder."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "portal_state": {
+        "name": "State",
+        "state": {
+          "ringing": "Ringing",
+          "in_call": "In a call",
+          "idle": "Idle"
+        }
+      },
+      "last_activity": {
+        "name": "Last activity"
+      }
+    },
+    "button": {},
+    "text": {}
+  }
+}

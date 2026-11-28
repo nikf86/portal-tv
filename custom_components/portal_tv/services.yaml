@@ -1,0 +1,93 @@
+call_contact:
+  name: Call contact
+  description: Start a video call to a Facebook contact. The name must match the spelling
+    in the Portal's own Contacts list.
+  fields:
+    name:
+      name: Contact name
+      description: Facebook name as it appears in the Portal's Contacts list.
+      required: true
+      example: John Doe
+      selector:
+        text: null
+add_to_call:
+  name: Add contact to call
+  description: During a call already in progress, bring another Facebook contact in.
+  fields:
+    name:
+      name: Contact name
+      description: Facebook name as it appears in the Portal's Contacts list.
+      required: true
+      example: John Doe
+      selector:
+        text: null
+answer_call:
+  name: Answer incoming call
+  description: Answer a call that is currently ringing on the Portal.
+end_call:
+  name: End call
+  description: Hang up the call in progress, and confirm it actually ended.
+remove_contact:
+  name: Remove saved contact
+  description: Forget a saved contact and remove its switches.
+  fields:
+    name:
+      name: Contact name
+      description: The saved contact to forget.
+      required: true
+      example: John Doe
+      selector:
+        text: null
+reconnect:
+  name: Reconnect
+  description: Drop and re-open the ADB connection. Use after a Portal reboot — note that
+    ADB over WiFi itself does not survive a reboot and must be re-enabled over USB with 'adb
+    tcpip 5555'.
+diagnostics:
+  name: Diagnostics snapshot
+  description: Read every gating signal at once and show them in a notification. Run this
+    while the Portal is in whatever state you are debugging.
+save_contact:
+  name: Save contact
+  description: Save a contact so it gets its own Call and Add to call switches.
+  fields:
+    name:
+      name: Facebook name
+      required: true
+      description: Exactly as it appears in the Portal's Contacts list.
+      example: John Doe
+      selector:
+        text: null
+    nickname:
+      name: Nickname
+      required: false
+      description: Optional short name used to label the switches.
+      example: Johnny
+      selector:
+        text: null
+press_key:
+  name: Press a remote key
+  description: Send one remote-control keypress to the Portal.
+  fields:
+    key:
+      name: Key
+      required: true
+      description: Which key to press.
+      selector:
+        select:
+          options:
+          - up
+          - down
+          - left
+          - right
+          - select
+          - tab
+          - home
+          - back
+restart_contacts:
+  name: Restart Contacts app
+  description: Stop the Portal's Contacts app — the fix when the Portal feels sluggish. Does
+    not clear app data and does not sign anyone out.
+screenshot:
+  name: Take screenshot
+  description: Save what the Portal shows right now to Media, in the portal_tv folder.
