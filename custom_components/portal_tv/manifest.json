@@ -1,6 +1,9 @@
 {
   "domain": "portal_tv",
   "name": "Portal TV",
+  "categories": [
+    "messaging_notifications.email_sms_calls"
+  ],
   "codeowners": [
     "@nikf86"
   ],
