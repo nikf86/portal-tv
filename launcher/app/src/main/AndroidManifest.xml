@@ -42,6 +42,11 @@
             android:exported="false"
             android:theme="@style/AppTheme" />
 
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+
         <receiver
             android:name=".SleepAdmin"
             android:exported="true"

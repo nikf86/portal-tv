@@ -22,10 +22,10 @@ public class Prefs {
         "Όλα κλειστά|power|homeassistant.turn_off|all";
 
     public static final String DEFAULT_ROOMS =
-        "Living=sensor.living_room_temperature,sensor.living_room_humidity\n" +
-        "Bedroom=sensor.bedroom_temperature,sensor.bedroom_humidity\n" +
-        "Office=sensor.office_temperature,sensor.office_humidity\n" +
-        "Kitchen=sensor.kitchen_temperature,sensor.kitchen_humidity";
+        "Υπνοδωμάτιο#1=sensor.master_bedroom_temperature,sensor.master_bedroom_humidity\n" +
+        "Υπνοδωμάτιο#2 Λαμπρίνη=sensor.bedroom_lambrini_temperature,sensor.bedroom_lambrini_humidity\n" +
+        "Σκάλα=sensor.staircase_temperature,sensor.staircase_humidity\n" +
+        "Σαλόνι=sensor.living_room_temperature,sensor.living_room_humidity";
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);

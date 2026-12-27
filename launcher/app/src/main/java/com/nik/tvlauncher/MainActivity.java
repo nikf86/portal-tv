@@ -99,9 +99,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         mlp.topMargin = dp(18);
         main.setLayoutParams(mlp);
-        main.addView(buildWeather(), col(1.5f));
+        main.addView(buildWeather(), col(1.3f));
         main.addView(buildRoomsCol(), col(1.2f));
-        main.addView(buildQuickCol(), col(0.9f));
         root.addView(main);
 
         root.addView(sectionLabel("Εφαρμογές", dp(16)));
@@ -495,46 +494,74 @@ public class MainActivity extends Activity {
     private void rebuildAppRow() {
         appRow.removeAllViews();
         for (AppItem a : visibleApps()) appRow.addView(appTile(a));
+        appRow.addView(addTile());
     }
 
-    private View appTile(final AppItem a) {
+    private static final int ICON = 78, RING = 94;
+
+    /** circular icon cell with a glowing focus ring. */
+    private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        final LinearLayout tile = new LinearLayout(this);
-        tile.setGravity(Gravity.CENTER);
-        tile.setBackgroundResource(R.drawable.app_tile_bg);
-        int ts = dp(74);
-        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
+        final android.widget.FrameLayout ring = new android.widget.FrameLayout(this);
+        ring.setBackgroundResource(R.drawable.circle_focus);
+        int pad = (RING - ICON) / 2;
+        ring.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
+
+        android.widget.FrameLayout circ = new android.widget.FrameLayout(this);
+        GradientDrawable og = new GradientDrawable();
+        og.setShape(GradientDrawable.OVAL);
+        og.setColor(tint);
+        if (dashed) og.setStroke(dp(2), Color.parseColor("#5A6B86"), dp(6), dp(5));
+        circ.setBackground(og);
+        circ.setClipToOutline(true);
         ImageView icon = new ImageView(this);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if (a.icon != null) icon.setImageDrawable(a.icon); else icon.setImageResource(R.drawable.ic_launcher);
-        tile.addView(icon, new LinearLayout.LayoutParams(dp(50), dp(50)));
-        cell.addView(tile, new LinearLayout.LayoutParams(ts, ts));
+        if (iconDr != null) icon.setImageDrawable(iconDr); else icon.setImageResource(iconRes);
+        int ipad = dashed ? dp(20) : 0;
+        icon.setPadding(ipad, ipad, ipad, ipad);
+        if (dashed) icon.setColorFilter(Color.parseColor("#9FB0C6"));
+        circ.addView(icon, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ring.addView(circ, new android.widget.FrameLayout.LayoutParams(dp(ICON), dp(ICON), Gravity.CENTER));
+        cell.addView(ring, new LinearLayout.LayoutParams(dp(RING), dp(RING)));
 
-        final TextView label = text(a.label, 11, "#C7CED8", false);
-        label.setGravity(Gravity.CENTER);
-        label.setSingleLine(true);
-        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT);
-        llp.topMargin = dp(6);
-        cell.addView(label, llp);
+        final TextView lab = text(label, 11, "#B9C2CF", false);
+        lab.setGravity(Gravity.CENTER);
+        lab.setSingleLine(true);
+        lab.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(RING), ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = dp(5);
+        cell.addView(lab, llp);
 
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.rightMargin = dp(12);
         cell.setLayoutParams(clp);
-
-        cell.setFocusable(true); cell.setClickable(true); cell.setLongClickable(true);
-        cell.setTag(a);
+        cell.setFocusable(true); cell.setClickable(true);
         cell.setOnFocusChangeListener((v, has) -> {
-            float sc = has ? 1.14f : 1f;
-            v.animate().scaleX(sc).scaleY(sc).setDuration(130).start();
-            label.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#C7CED8"));
+            ring.setSelected(has);
+            float sc = has ? 1.1f : 1f;
+            v.animate().scaleX(sc).scaleY(sc).setDuration(120).start();
+            lab.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#B9C2CF"));
         });
+        return cell;
+    }
+
+    private View appTile(final AppItem a) {
+        View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false);
+        cell.setLongClickable(true);
+        cell.setTag(a);
         cell.setOnClickListener(v -> { AppItem it = (AppItem) v.getTag(); if (editMode) toggleHidden(it); else launchApp(it); });
-        cell.setOnLongClickListener(v -> { toggleHidden((AppItem) v.getTag()); return true; });
+        cell.setOnLongClickListener(v -> { startActivity(new Intent(this, AppsActivity.class)); return true; });
+        return cell;
+    }
+
+    private View addTile() {
+        View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true);
+        cell.setOnClickListener(v -> startActivity(new Intent(this, AppsActivity.class)));
         return cell;
     }
 
@@ -659,7 +686,12 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return false; }
     }
 
-    @Override protected void onResume() { super.onResume(); updateStatus(); }
+    @Override protected void onResume() {
+        super.onResume();
+        hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.K_HIDDEN, new HashSet<String>()));
+        if (appRow != null) rebuildAppRow();
+        updateStatus();
+    }
 
     // ===== sleep timer =====
     private void cycleSleep() {

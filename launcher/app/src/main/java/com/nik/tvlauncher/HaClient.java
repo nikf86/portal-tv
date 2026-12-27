@@ -24,12 +24,12 @@ public class HaClient {
         List<Room> out = new ArrayList<>();
         String b = base == null ? "" : base.trim();
         if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
-        android.util.Log.e("TVL", "fetch base=" + b + " rooms=" + rooms.size() + " tok=" + (token == null ? 0 : token.length()));
+        final String tk = token == null ? "" : token.trim();
         for (String[] r : rooms) {
             Room room = new Room();
             room.name = r[0];
-            String t = readState(b, token, r[1]);
-            String h = r.length > 2 ? readState(b, token, r[2]) : null;
+            String t = readState(b, tk, r[1]);
+            String h = r.length > 2 ? readState(b, tk, r[2]) : null;
             if (t != null) {
                 room.temp = fmtTemp(t);
                 room.ok = true;
@@ -83,7 +83,7 @@ public class HaClient {
             c.setReadTimeout(6000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
-            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Authorization", "Bearer " + (token == null ? "" : token.trim()));
             c.setRequestProperty("Content-Type", "application/json");
             byte[] body = ("{\"entity_id\":\"" + entity + "\"}").getBytes("UTF-8");
             c.getOutputStream().write(body);
