@@ -24,6 +24,7 @@ public class HaClient {
         List<Room> out = new ArrayList<>();
         String b = base == null ? "" : base.trim();
         if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        android.util.Log.e("TVL", "fetch base=" + b + " rooms=" + rooms.size() + " tok=" + (token == null ? 0 : token.length()));
         for (String[] r : rooms) {
             Room room = new Room();
             room.name = r[0];
@@ -51,7 +52,8 @@ public class HaClient {
             c.setReadTimeout(6000);
             c.setRequestProperty("Authorization", "Bearer " + token);
             c.setRequestProperty("Content-Type", "application/json");
-            if (c.getResponseCode() != 200) return null;
+            int code = c.getResponseCode();
+            if (code != 200) { android.util.Log.e("TVL", "http " + code + " url=" + u); return null; }
             StringBuilder sb = new StringBuilder();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
                 String line;
@@ -62,6 +64,7 @@ public class HaClient {
             if (st.isEmpty() || st.equals("unknown") || st.equals("unavailable")) return null;
             return st;
         } catch (Exception e) {
+            android.util.Log.e("TVL", "err " + entity + " : " + e.getClass().getSimpleName() + " " + e.getMessage());
             return null;
         } finally {
             if (c != null) c.disconnect();
