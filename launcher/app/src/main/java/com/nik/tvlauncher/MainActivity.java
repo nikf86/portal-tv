@@ -1,8 +1,12 @@
 package com.nik.tvlauncher;
 
 import android.app.Activity;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.media.ToneGenerator;
+import android.os.SystemClock;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
@@ -54,7 +58,12 @@ public class MainActivity extends Activity {
     private TextView wTemp, wPlace, wCond, wWind, wRain, wGust;
     private LinearLayout forecastBox, roomRow;
 
-    private ImageButton audioBtn, netBtn, tsBtn;
+    private ImageButton audioBtn, netBtn, tsBtn, sleepBtn;
+    private LinearLayout sleepPill;
+    private TextView sleepPillText;
+    private int sleepMin = 0;
+    private long sleepEndElapsed = 0;
+    private boolean sleepRunning = false;
     private static final int C_GREEN = Color.parseColor("#57C98A");
     private static final int C_RED = Color.parseColor("#E2574B");
     private static final int C_NEUTRAL = Color.parseColor("#D4DBE4");
@@ -129,12 +138,15 @@ public class MainActivity extends Activity {
         LinearLayout ctrls = new LinearLayout(this);
         ctrls.setOrientation(LinearLayout.HORIZONTAL);
         ctrls.setGravity(Gravity.CENTER_VERTICAL);
+        ctrls.addView(buildSleepPill());
         audioBtn = controlIcon(R.drawable.ic_audio, "audio");
         netBtn = controlIcon(R.drawable.ic_network, "network");
         tsBtn = controlIcon(R.drawable.ic_tailscale, "tailscale");
+        sleepBtn = controlIcon(R.drawable.ic_sleep, "sleep");
         ctrls.addView(audioBtn);
         ctrls.addView(netBtn);
         ctrls.addView(tsBtn);
+        ctrls.addView(sleepBtn);
         ctrls.addView(controlIcon(R.drawable.ic_settings, "settings"));
         bar.addView(ctrls);
         return bar;
@@ -181,6 +193,8 @@ public class MainActivity extends Activity {
                 Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
                 if (i != null) startActivity(i);
                 else Toast.makeText(this, "Tailscale not installed", Toast.LENGTH_SHORT).show();
+            } else if (kind.equals("sleep")) {
+                cycleSleep();
             } else if (kind.equals("settings")) {
                 startActivity(new Intent(Settings.ACTION_SETTINGS));
             }
@@ -410,6 +424,92 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() { public void run() { showRooms(res); } });
             }
         });
+    }
+
+    // ---------- sleep timer ----------
+    private View buildSleepPill() {
+        sleepPill = new LinearLayout(this);
+        sleepPill.setOrientation(LinearLayout.HORIZONTAL);
+        sleepPill.setGravity(Gravity.CENTER_VERTICAL);
+        sleepPill.setBackgroundResource(R.drawable.glass_card);
+        sleepPill.setPadding(dp(12), dp(6), dp(12), dp(6));
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(R.drawable.ic_sleep);
+        iv.setColorFilter(C_NEUTRAL);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(16), dp(16));
+        il.rightMargin = dp(7);
+        sleepPill.addView(iv, il);
+        sleepPillText = text("", 14, "#EDF0F4", true);
+        sleepPill.addView(sleepPillText);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(12);
+        sleepPill.setLayoutParams(lp);
+        sleepPill.setVisibility(View.GONE);
+        return sleepPill;
+    }
+
+    private void cycleSleep() {
+        int next = (sleepMin == 0) ? 15 : (sleepMin == 15) ? 30 : 0;
+        if (next == 0) cancelSleep();
+        else startSleep(next);
+    }
+
+    private void startSleep(int min) {
+        sleepMin = min;
+        sleepEndElapsed = SystemClock.elapsedRealtime() + min * 60000L;
+        sleepRunning = true;
+        sleepPill.setVisibility(View.VISIBLE);
+        sleepBtn.setColorFilter(C_GREEN);
+        ui.removeCallbacks(sleepTick);
+        ui.post(sleepTick);
+        Toast.makeText(this, "Ύπνος σε " + min + "′", Toast.LENGTH_SHORT).show();
+    }
+
+    private void cancelSleep() {
+        sleepRunning = false;
+        sleepMin = 0;
+        ui.removeCallbacks(sleepTick);
+        sleepPill.setVisibility(View.GONE);
+        sleepBtn.setColorFilter(C_NEUTRAL);
+        Toast.makeText(this, "Χρονοδιακόπτης ύπνου: ανενεργός", Toast.LENGTH_SHORT).show();
+    }
+
+    private final Runnable sleepTick = new Runnable() {
+        public void run() {
+            if (!sleepRunning) return;
+            long rem = sleepEndElapsed - SystemClock.elapsedRealtime();
+            if (rem <= 0) { fireSleep(); return; }
+            long s = rem / 1000;
+            sleepPillText.setText(String.format(Locale.US, "%d:%02d", s / 60, s % 60));
+            ui.postDelayed(this, 1000);
+        }
+    };
+
+    private void fireSleep() {
+        sleepRunning = false;
+        sleepPill.setVisibility(View.GONE);
+        sleepBtn.setColorFilter(C_NEUTRAL);
+        try {
+            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 900);
+            ui.postDelayed(new Runnable() { public void run() { try { tg.release(); } catch (Exception e) {} } }, 1500);
+        } catch (Exception e) { /* ignore */ }
+        ui.postDelayed(new Runnable() { public void run() { doSleep(); } }, 1400);
+    }
+
+    private void doSleep() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName cn = new ComponentName(this, SleepAdmin.class);
+            if (dpm != null && dpm.isAdminActive(cn)) {
+                dpm.lockNow();
+            } else {
+                Toast.makeText(this, "Ενεργοποιήστε το Sleep admin για σβήσιμο", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Can't sleep: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ---------- status icons ----------
