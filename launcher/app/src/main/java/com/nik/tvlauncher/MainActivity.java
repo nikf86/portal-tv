@@ -58,9 +58,10 @@ public class MainActivity extends Activity {
     private TextView wTemp, wPlace, wCond, wWind, wRain, wGust;
     private LinearLayout forecastBox, roomRow;
 
-    private ImageButton audioBtn, netBtn, tsBtn, sleepBtn;
-    private LinearLayout sleepPill;
+    private ImageButton audioBtn, netBtn, tsBtn, sleepBtn, speedBtn;
+    private LinearLayout sleepPill, speedPill;
     private TextView sleepPillText;
+    private boolean speedRunning = false;
     private int sleepMin = 0;
     private long sleepEndElapsed = 0;
     private boolean sleepRunning = false;
@@ -138,14 +139,17 @@ public class MainActivity extends Activity {
         LinearLayout ctrls = new LinearLayout(this);
         ctrls.setOrientation(LinearLayout.HORIZONTAL);
         ctrls.setGravity(Gravity.CENTER_VERTICAL);
+        ctrls.addView(buildSpeedPill());
         ctrls.addView(buildSleepPill());
         audioBtn = controlIcon(R.drawable.ic_audio, "audio");
         netBtn = controlIcon(R.drawable.ic_network, "network");
         tsBtn = controlIcon(R.drawable.ic_tailscale, "tailscale");
+        speedBtn = controlIcon(R.drawable.ic_speed, "speed");
         sleepBtn = controlIcon(R.drawable.ic_sleep, "sleep");
         ctrls.addView(audioBtn);
         ctrls.addView(netBtn);
         ctrls.addView(tsBtn);
+        ctrls.addView(speedBtn);
         ctrls.addView(sleepBtn);
         ctrls.addView(controlIcon(R.drawable.ic_settings, "settings"));
         bar.addView(ctrls);
@@ -195,6 +199,8 @@ public class MainActivity extends Activity {
                 else Toast.makeText(this, "Tailscale not installed", Toast.LENGTH_SHORT).show();
             } else if (kind.equals("sleep")) {
                 cycleSleep();
+            } else if (kind.equals("speed")) {
+                runSpeedTest();
             } else if (kind.equals("settings")) {
                 startActivity(new Intent(Settings.ACTION_SETTINGS));
             }
@@ -424,6 +430,81 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() { public void run() { showRooms(res); } });
             }
         });
+    }
+
+    // ---------- speed test ----------
+    private View buildSpeedPill() {
+        speedPill = new LinearLayout(this);
+        speedPill.setOrientation(LinearLayout.HORIZONTAL);
+        speedPill.setGravity(Gravity.CENTER_VERTICAL);
+        speedPill.setBackgroundResource(R.drawable.glass_card);
+        speedPill.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(12);
+        speedPill.setLayoutParams(lp);
+        speedPill.setVisibility(View.GONE);
+        return speedPill;
+    }
+
+    private View speedSeg(int icon, int tint, String val, boolean last) {
+        LinearLayout seg = new LinearLayout(this);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(icon);
+        iv.setColorFilter(tint);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(15), dp(15));
+        il.rightMargin = dp(5);
+        seg.addView(iv, il);
+        TextView tv = text(val, 14, "#EDF0F4", true);
+        seg.addView(tv);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!last) sl.rightMargin = dp(14);
+        seg.setLayoutParams(sl);
+        return seg;
+    }
+
+    private void runSpeedTest() {
+        if (speedRunning) return;
+        speedRunning = true;
+        speedBtn.setColorFilter(C_GREEN);
+        speedPill.removeAllViews();
+        speedPill.addView(text("Μέτρηση ταχύτητας…", 14, "#EDF0F4", true));
+        speedPill.setVisibility(View.VISIBLE);
+        net.execute(new Runnable() {
+            public void run() {
+                final SpeedTest.Result r = SpeedTest.run();
+                ui.post(new Runnable() {
+                    public void run() {
+                        speedPill.removeAllViews();
+                        if (!r.ok) {
+                            speedPill.addView(text("Speed test απέτυχε", 14, "#E2574B", true));
+                        } else {
+                            speedPill.addView(speedSeg(R.drawable.ic_dl, C_GREEN,
+                                    fmtMbps(r.downMbps), false));
+                            speedPill.addView(speedSeg(R.drawable.ic_ul, Color.parseColor("#6FA8E0"),
+                                    fmtMbps(r.upMbps), false));
+                            speedPill.addView(speedSeg(R.drawable.ic_lat, Color.parseColor("#E6B45A"),
+                                    Math.round(r.latMs) + "ms", false));
+                            speedPill.addView(speedSeg(R.drawable.ic_jit, Color.parseColor("#C58AE2"),
+                                    Math.round(r.jitMs) + "ms", true));
+                        }
+                        speedBtn.setColorFilter(C_NEUTRAL);
+                        speedRunning = false;
+                        ui.postDelayed(new Runnable() {
+                            public void run() { speedPill.setVisibility(View.GONE); }
+                        }, 5000);
+                    }
+                });
+            }
+        });
+    }
+
+    private String fmtMbps(double v) {
+        if (v >= 100) return Math.round(v) + "";
+        return String.format(Locale.US, "%.1f", v);
     }
 
     // ---------- sleep timer ----------
