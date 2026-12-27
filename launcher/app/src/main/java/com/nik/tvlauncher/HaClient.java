@@ -50,10 +50,25 @@ public class HaClient {
             c = (HttpURLConnection) u.openConnection();
             c.setConnectTimeout(4000);
             c.setReadTimeout(6000);
+            c.setInstanceFollowRedirects(false);
             c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Accept", "application/json");
             int code = c.getResponseCode();
-            if (code != 200) { android.util.Log.e("TVL", "http " + code + " url=" + u); return null; }
+            if (code != 200) {
+                String body = "";
+                try {
+                    java.io.InputStream es = c.getErrorStream();
+                    if (es != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] bb = new byte[512]; int n2; int tot = 0;
+                        while ((n2 = es.read(bb)) != -1 && tot < 300) { bo.write(bb, 0, n2); tot += n2; }
+                        body = bo.toString("UTF-8");
+                    }
+                } catch (Exception ignore) {}
+                android.util.Log.e("TVL", "http " + code + " hdr=Bearer:" + token.length()
+                        + " loc=" + c.getHeaderField("Location") + " body=" + body);
+                return null;
+            }
             StringBuilder sb = new StringBuilder();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
                 String line;

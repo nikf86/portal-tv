@@ -89,7 +89,8 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(30), dp(24), dp(30), dp(20));
+        root.setClipToPadding(false);
+        root.setPadding(dp(52), dp(36), dp(52), dp(30));   // overscan-safe margins
 
         root.addView(buildTopBar());
 
@@ -131,8 +132,8 @@ public class MainActivity extends Activity {
 
         LinearLayout cb = new LinearLayout(this);
         cb.setOrientation(LinearLayout.VERTICAL);
-        cb.addView(text("Καλησπέρα", 15, "#8C97A6", false));
-        clockTv = text("", 44, "#EDF0F4", true);
+        cb.addView(text("Καλησπέρα", 14, "#8C97A6", false));
+        clockTv = text("", 38, "#EDF0F4", true);
         dateTv = text("", 14, "#8C97A6", false);
         cb.addView(clockTv); cb.addView(dateTv);
         bar.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -157,18 +158,22 @@ public class MainActivity extends Activity {
     private int CIRCLE() { return dp(52); }   // +20% over the old 44dp
 
     private ImageButton controlIcon(int res, final String kind) {
-        ImageButton ib = new ImageButton(this);
+        final ImageButton ib = new ImageButton(this);
         ib.setImageResource(res);
-        ib.setBackgroundResource(R.drawable.circle_bg);
+        ib.setBackgroundResource(R.drawable.circle_ctrl);
         ib.setColorFilter(C_NEUTRAL);
         ib.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         int s = CIRCLE();
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
-        lp.leftMargin = dp(10);
+        lp.leftMargin = dp(12);
         ib.setLayoutParams(lp);
         int p = dp(13);
         ib.setPadding(p, p, p, p);
         ib.setFocusable(true);
+        ib.setOnFocusChangeListener((v, has) -> {
+            float sc = has ? 1.12f : 1f;
+            v.animate().scaleX(sc).scaleY(sc).setDuration(120).start();
+        });
         ib.setOnClickListener(v -> doControl(kind));
         if (kind.equals("settings"))
             ib.setOnLongClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); return true; });
@@ -265,11 +270,11 @@ public class MainActivity extends Activity {
         wtop.setGravity(Gravity.CENTER_VERTICAL);
         wIcon = new ImageView(this);
         wIcon.setImageResource(R.drawable.ic_w_cloud);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(66), dp(66));
-        il.rightMargin = dp(14);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(52), dp(52));
+        il.rightMargin = dp(12);
         wtop.addView(wIcon, il);
         LinearLayout wt = new LinearLayout(this); wt.setOrientation(LinearLayout.VERTICAL);
-        wt.addView(wTemp = text("–°", 46, "#EDF0F4", true));
+        wt.addView(wTemp = text("–°", 38, "#EDF0F4", true));
         wt.addView(wCond = text("Φόρτωση…", 15, "#AEB8C6", false));
         wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 12, "#7C8798", false));
         wtop.addView(wt);
@@ -279,7 +284,7 @@ public class MainActivity extends Activity {
         stats.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(16);
+        slp.topMargin = dp(10);
         stats.setLayoutParams(slp);
         wRain = statChip(stats, R.drawable.ic_droplet, "Βροχή", "–");
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
@@ -290,7 +295,7 @@ public class MainActivity extends Activity {
         fh.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams fhlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fhlp.topMargin = dp(16); fhlp.bottomMargin = dp(4);
+        fhlp.topMargin = dp(10); fhlp.bottomMargin = dp(4);
         fh.setLayoutParams(fhlp);
         fh.addView(text("ΠΡΟΓΝΩΣΗ 8 ΩΡΩΝ", 11, "#8A94A6", false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -311,15 +316,15 @@ public class MainActivity extends Activity {
         g.setColor(Color.parseColor("#33000000"));
         g.setCornerRadius(dp(14));
         chip.setBackground(g);
-        chip.setPadding(dp(12), dp(9), dp(12), dp(9));
+        chip.setPadding(dp(11), dp(8), dp(11), dp(8));
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView iv = new ImageView(this); iv.setImageResource(icon); iv.setColorFilter(Color.parseColor("#8FB7E6"));
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(15), dp(15)); il.rightMargin = dp(6);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(14), dp(14)); il.rightMargin = dp(5);
         row.addView(iv, il);
         row.addView(text(label, 10, "#8A94A6", false));
         chip.addView(row);
-        TextView v = text(val, 18, "#ECEFF3", true);
+        TextView v = text(val, 16, "#ECEFF3", true);
         chip.addView(v);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         clp.rightMargin = dp(8);
@@ -497,7 +502,7 @@ public class MainActivity extends Activity {
         appRow.addView(addTile());
     }
 
-    private static final int ICON = 78, RING = 94;
+    private static final int ICON = 62, RING = 78;
 
     /** circular icon cell with a glowing focus ring. */
     private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed) {
