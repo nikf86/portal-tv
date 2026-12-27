@@ -529,8 +529,10 @@ public class MainActivity extends Activity {
         circ.setClipToOutline(true);
         circ.setClipChildren(true);
         ImageView icon = new ImageView(this);
-        icon.setScaleType(dashed ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-        if (iconDr != null) icon.setImageDrawable(iconDr); else icon.setImageResource(iconRes);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (!dashed && iconDr != null) icon.setImageBitmap(circularBitmap(iconDr, dp(ICON)));
+        else if (iconDr != null) icon.setImageDrawable(iconDr);
+        else icon.setImageResource(iconRes);
         int ipad = dashed ? dp(20) : 0;
         icon.setPadding(ipad, ipad, ipad, ipad);
         if (dashed) icon.setColorFilter(Color.parseColor("#9FB0C6"));
@@ -559,6 +561,21 @@ public class MainActivity extends Activity {
             lab.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#B9C2CF"));
         });
         return cell;
+    }
+
+    private android.graphics.Bitmap circularBitmap(Drawable d, int size) {
+        if (size <= 0) size = dp(ICON);
+        android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas sc = new android.graphics.Canvas(src);
+        d.setBounds(0, 0, size, size);
+        d.draw(sc);
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.BitmapShader(src,
+                android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p);
+        return out;
     }
 
     private View appTile(final AppItem a) {
