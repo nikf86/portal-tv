@@ -526,8 +526,10 @@ public class MainActivity extends Activity {
         og.setColor(tint);
         if (dashed) og.setStroke(dp(2), Color.parseColor("#5A6B86"), dp(6), dp(5));
         circ.setBackground(og);
+        circ.setClipToOutline(true);
+        circ.setClipChildren(true);
         ImageView icon = new ImageView(this);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setScaleType(dashed ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         if (iconDr != null) icon.setImageDrawable(iconDr); else icon.setImageResource(iconRes);
         int ipad = dashed ? dp(20) : 0;
         icon.setPadding(ipad, ipad, ipad, ipad);
