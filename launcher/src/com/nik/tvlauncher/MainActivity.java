@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
 
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> shownSet = new HashSet<>();
+    private String movingPkg = null;   // non-null while the user is moving an app tile
 
     private int sleepMin = 0; private long sleepEndElapsed = 0; private boolean sleepRunning = false;
     private boolean speedRunning = false;
@@ -149,7 +150,6 @@ public class MainActivity extends Activity {
         ctr.addView(controlIcon(R.drawable.ic_network, "network", "WiFi"));
         ctr.addView(controlIcon(R.drawable.ic_speed, "speed", "Speedtest"));
         ctr.addView(controlIcon(R.drawable.ic_child, "sleep", "Παιδικό χρονόμετρο"));
-        ctr.addView(controlIcon(R.drawable.ic_shuffle, "shuffle", "Ανακάτεμα"));
         ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
         bar.addView(ctr);
@@ -230,7 +230,6 @@ public class MainActivity extends Activity {
                 }
                 case "speed": runSpeedTest(); break;
                 case "sleep": cycleSleep(); break;
-                case "shuffle": shuffleRail(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
         } catch (Exception e) { toast("Can't open " + kind); }
@@ -419,6 +418,10 @@ public class MainActivity extends Activity {
         TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
         tr.addView(h);
         t.addView(tr);
+        t.setFocusable(true); t.setClickable(true);
+        t.setBackgroundResource(R.drawable.room_tile_bg);   // glass + focus highlight
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         return t;
     }
 
@@ -526,6 +529,36 @@ public class MainActivity extends Activity {
         appRow.removeAllViews();
         for (AppItem a : visibleApps()) appRow.addView(appTile(a));
         appRow.addView(addTile());
+        if (movingPkg != null) ui.post(() -> focusAppTile(movingPkg));
+    }
+
+    private void focusAppTile(String pkg) {
+        for (int i = 0; i < appRow.getChildCount(); i++) {
+            View c = appRow.getChildAt(i);
+            Object t = c.getTag();
+            if (t instanceof AppItem && ((AppItem) t).pkg.equals(pkg)) { c.requestFocus(); return; }
+        }
+    }
+
+    private void enterMove(String pkg) {
+        movingPkg = pkg;
+        rebuildAppRow();
+        toast("Μετακίνηση: ◀ ▶ για μετακίνηση, OK για ολοκλήρωση");
+    }
+    private void exitMove() {
+        movingPkg = null;
+        rebuildAppRow();
+        toast("Αποθηκεύτηκε");
+    }
+    private void moveApp(String pkg, int dir) {
+        List<String> order = new ArrayList<>();
+        for (AppItem a : visibleApps()) order.add(a.pkg);
+        int i = order.indexOf(pkg);
+        int j = i + dir;
+        if (i < 0 || j < 0 || j >= order.size()) return;   // clamp at ends
+        order.remove(i); order.add(j, pkg);
+        Prefs.saveOrder(this, order);
+        rebuildAppRow();
     }
 
     private static final int ICON = 62, RING = 78;
@@ -601,8 +634,33 @@ public class MainActivity extends Activity {
         View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false);
         cell.setLongClickable(true);
         cell.setTag(a);
-        cell.setOnClickListener(v -> launchApp((AppItem) v.getTag()));
-        cell.setOnLongClickListener(v -> { startActivity(new Intent(this, AppsActivity.class)); return true; });
+        final boolean moving = a.pkg.equals(movingPkg);
+        if (moving) {                      // "picked up" look while being moved
+            cell.setSelected(true);
+            cell.setTranslationY(-dp(10));
+            cell.setAlpha(0.9f);
+        }
+        cell.setOnClickListener(v -> {
+            if (movingPkg != null) exitMove();          // OK drops the tile
+            else launchApp((AppItem) v.getTag());
+        });
+        cell.setOnLongClickListener(v -> {
+            if (movingPkg == null) enterMove(a.pkg);     // long-press picks it up
+            else exitMove();
+            return true;
+        });
+        cell.setOnKeyListener((v, code, ev) -> {
+            if (movingPkg == null || ev.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (!a.pkg.equals(movingPkg)) return false;
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:  moveApp(a.pkg, -1); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: moveApp(a.pkg, +1); return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_BACK:       exitMove(); return true;
+            }
+            return false;
+        });
         return cell;
     }
 
@@ -880,15 +938,6 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    private void shuffleRail() {
-        List<AppItem> v = visibleApps();
-        Collections.shuffle(v);
-        List<String> order = new ArrayList<>();
-        for (AppItem a : v) order.add(a.pkg);
-        Prefs.saveOrder(this, order);
-        rebuildAppRow();
-        toast("Ανακατεμένο");
-    }
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
