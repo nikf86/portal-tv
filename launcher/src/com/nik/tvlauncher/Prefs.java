@@ -67,7 +67,11 @@ public class Prefs {
         return out;
     }
 
-    public static String base(Context c)  { return get(c).getString(K_BASE, ""); }
+    public static final String DEFAULT_BASE = "http://192.168.1.147:8123";   // local HA address (reached over VPN)
+    public static String base(Context c)  {
+        String b = get(c).getString(K_BASE, DEFAULT_BASE);
+        return (b == null || b.trim().isEmpty()) ? DEFAULT_BASE : b;
+    }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

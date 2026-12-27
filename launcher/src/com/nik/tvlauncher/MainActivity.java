@@ -73,7 +73,6 @@ public class MainActivity extends Activity {
 
     private ImageView wIcon;
     private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
-    private ForecastView forecast;
     private LinearLayout roomsGrid, quickGrid, appRow;
 
     private final List<AppItem> apps = new ArrayList<>();
@@ -148,13 +147,13 @@ public class MainActivity extends Activity {
         ctr.setClipChildren(false); ctr.setClipToPadding(false);
         speedPill = buildPill(); sleepPill = buildPill(); filePill = buildPill();
         ctr.addView(filePill); ctr.addView(speedPill); ctr.addView(sleepPill);
-        ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
         ctr.addView(controlIcon(R.drawable.ic_audio, "audio", "Έξοδος ήχου"));
         ctr.addView(controlIcon(R.drawable.ic_network, "network", "WiFi"));
         ctr.addView(controlIcon(R.drawable.ic_speed, "speed", "Speedtest"));
         ctr.addView(controlIcon(R.drawable.ic_child, "sleep", "Παιδικό χρονόμετρο"));
         ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
+        ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
         bar.addView(ctr);
         return bar;
     }
@@ -342,22 +341,6 @@ public class MainActivity extends Activity {
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
         c.addView(stats);
-
-        LinearLayout fh = new LinearLayout(this);
-        fh.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams fhlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fhlp.topMargin = dp(10); fhlp.bottomMargin = dp(4);
-        fh.setLayoutParams(fhlp);
-        fh.addView(text("ΠΡΟΓΝΩΣΗ 8 ΩΡΩΝ", 11, "#8A94A6", false),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView lg = text("βροχή  άνεμος", 11, "#8A94A6", false);
-        fh.addView(lg);
-        c.addView(fh);
-
-        forecast = new ForecastView(this);
-        c.addView(forecast, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         return c;
     }
 
@@ -753,7 +736,6 @@ public class MainActivity extends Activity {
                     wRain.setText(String.format(Locale.US, "%.1f mm", w.rainMm));
                     wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());
                     wGust.setText(Math.round(w.gustKmh) + " χλμ/ώ");
-                    forecast.setData(w);
                 });
             } catch (Exception e) {
                 ui.post(() -> wCond.setText("Μη διαθέσιμο"));
