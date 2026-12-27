@@ -110,24 +110,8 @@ public class MainActivity extends Activity {
         grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
         adapter = new AppAdapter();
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                AppItem it = shown.get(pos);
-                if (editMode) {
-                    toggleHidden(it);
-                } else {
-                    launchApp(it.pkg);
-                }
-            }
-        });
-        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
-            @Override
-            public boolean onItemLongClick(AdapterView<?> p, View v, int pos, long id) {
-                toggleHidden(shown.get(pos));
-                return true;
-            }
-        });
+        // Click/long-press are handled per-tile in getView (focusable child views
+        // don't deliver events to AdapterView item listeners).
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
@@ -351,6 +335,25 @@ public class MainActivity extends Activity {
                 cell.setPadding(dp(12), dp(12), dp(12), dp(12));
                 cell.setBackgroundResource(R.drawable.tile_bg);
                 cell.setFocusable(true);
+                cell.setFocusableInTouchMode(false);
+                cell.setClickable(true);
+                cell.setLongClickable(true);
+                cell.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppItem t = (AppItem) v.getTag();
+                        if (t == null) return;
+                        if (editMode) { toggleHidden(t); } else { launchApp(t.pkg); }
+                    }
+                });
+                cell.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        AppItem t = (AppItem) v.getTag();
+                        if (t != null) toggleHidden(t);
+                        return true;
+                    }
+                });
 
                 iv = new ImageView(MainActivity.this);
                 iv.setId(1001);
@@ -372,6 +375,7 @@ public class MainActivity extends Activity {
                 cell.addView(tv);
             }
             AppItem it = shown.get(pos);
+            cell.setTag(it);
             iv.setImageDrawable(it.icon);
             tv.setText(it.label);
             cell.setAlpha((editMode && hidden.contains(it.pkg)) ? 0.35f : 1f);
