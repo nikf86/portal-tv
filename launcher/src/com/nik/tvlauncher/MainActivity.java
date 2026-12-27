@@ -357,10 +357,19 @@ public class MainActivity extends Activity {
     }
 
     // ===== rooms =====
+    private TextView roomStatusTv;
+
     private View buildRoomsCol() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.addView(sectionLabel("Δωμάτια", 0));
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.addView(sectionLabel("Δωμάτια", 0),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        roomStatusTv = text("", 11, "#8A94A6", false);
+        hdr.addView(roomStatusTv);
+        c.addView(hdr);
         roomsGrid = new LinearLayout(this);
         roomsGrid.setOrientation(LinearLayout.VERTICAL);
         c.addView(roomsGrid, new LinearLayout.LayoutParams(
@@ -382,6 +391,12 @@ public class MainActivity extends Activity {
     }
 
     private void showRooms(List<HaClient.Room> rooms) {
+        if (roomStatusTv != null) {
+            String s = HaClient.lastStatus;
+            roomStatusTv.setText(s);
+            roomStatusTv.setTextColor(Color.parseColor(
+                    s.startsWith("OK") ? "#57C98A" : "#E2854B"));
+        }
         roomsGrid.removeAllViews();
         int[] tints = {Color.parseColor("#F2A65C"), Color.parseColor("#7FB2E6"),
                 Color.parseColor("#6FE3B8"), Color.parseColor("#F2A65C")};
@@ -796,6 +811,8 @@ public class MainActivity extends Activity {
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
         updateStatus();
+        refreshRooms();     // re-fetch immediately after returning (e.g. from Setup)
+        refreshWeather();
     }
 
     // ===== sleep timer =====

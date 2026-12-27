@@ -69,7 +69,10 @@ public class Prefs {
 
     public static String base(Context c)  { return get(c).getString(K_BASE, ""); }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
-    public static String roomsRaw(Context c) { return get(c).getString(K_ROOMS, DEFAULT_ROOMS); }
+    public static String roomsRaw(Context c) {
+        String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);
+        return (s == null || s.trim().isEmpty()) ? DEFAULT_ROOMS : s;   // never let an empty save blank the tiles
+    }
 
     public static boolean configured(Context c) {
         return !base(c).trim().isEmpty() && !token(c).trim().isEmpty();
