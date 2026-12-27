@@ -55,6 +55,14 @@ public class SetupActivity extends Activity {
         rooms.setText(Prefs.roomsRaw(this));
         root.addView(rooms);
 
+        root.addView(title("Γρήγορα  (Label|bulb/heat/scene/power|domain.service|entity)", 15, false, d));
+        final EditText quick = field(d);
+        quick.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        quick.setMinLines(4);
+        quick.setGravity(Gravity.TOP | Gravity.START);
+        quick.setText(Prefs.quickRaw(this));
+        root.addView(quick);
+
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setPadding(0, (int) (24 * d), 0, 0);
@@ -67,6 +75,7 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_BASE, base.getText().toString().trim());
                 e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
+                e.putString(Prefs.K_QUICK, quick.getText().toString());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();

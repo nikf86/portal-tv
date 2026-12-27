@@ -68,6 +68,32 @@ public class HaClient {
         }
     }
 
+    /** Fire a service, e.g. domain="light", service="toggle", entity="light.living". */
+    public static boolean callService(String base, String token, String domain, String service, String entity) {
+        String b = base == null ? "" : base.trim();
+        if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        HttpURLConnection c = null;
+        try {
+            URL u = new URL(b + "/api/services/" + domain + "/" + service);
+            c = (HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(6000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Content-Type", "application/json");
+            byte[] body = ("{\"entity_id\":\"" + entity + "\"}").getBytes("UTF-8");
+            c.getOutputStream().write(body);
+            c.getOutputStream().flush();
+            int code = c.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     private static String fmtTemp(String s) {
         try {
             double v = Double.parseDouble(s);

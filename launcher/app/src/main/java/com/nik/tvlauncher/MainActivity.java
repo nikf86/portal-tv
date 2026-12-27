@@ -5,15 +5,15 @@ import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.media.ToneGenerator;
-import android.os.SystemClock;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -21,14 +21,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
-import android.widget.GridView;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -53,28 +55,29 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
 
-    private TextView clockTv, dateTv;
-    private ImageView wIcon;
-    private TextView wTemp, wPlace, wCond, wWind, wRain, wGust;
-    private LinearLayout forecastBox, roomRow;
-
-    private ImageButton audioBtn, netBtn, tsBtn, sleepBtn, speedBtn;
-    private LinearLayout sleepPill, speedPill;
-    private TextView sleepPillText;
-    private boolean speedRunning = false;
-    private int sleepMin = 0;
-    private long sleepEndElapsed = 0;
-    private boolean sleepRunning = false;
     private static final int C_GREEN = Color.parseColor("#57C98A");
     private static final int C_RED = Color.parseColor("#E2574B");
-    private static final int C_NEUTRAL = Color.parseColor("#D4DBE4");
-    private final java.util.Locale EL = new java.util.Locale("el");
+    private static final int C_ORANGE = Color.parseColor("#F2A24B");
+    private static final int C_NEUTRAL = Color.parseColor("#CBD3DE");
+    private static final int ST_NEUTRAL = 0, ST_GREEN = 1, ST_ORANGE = 2, ST_RED = 3;
+    private final Locale EL = new Locale("el");
 
-    private GridView grid;
-    private AppAdapter adapter;
+    private TextView clockTv, dateTv;
+    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn;
+    private LinearLayout sleepPill, speedPill;
+    private TextView sleepPillText;
+
+    private ImageView wIcon;
+    private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
+    private ForecastView forecast;
+    private LinearLayout roomsGrid, quickGrid, appRow;
+
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> hidden = new HashSet<>();
     private boolean editMode = false;
+
+    private int sleepMin = 0; private long sleepEndElapsed = 0; private boolean sleepRunning = false;
+    private boolean speedRunning = false;
 
     private int dp(float v) { return Math.round(v * density); }
 
@@ -86,293 +89,465 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(34), dp(26), dp(34), dp(22));
+        root.setPadding(dp(30), dp(24), dp(30), dp(20));
 
         root.addView(buildTopBar());
-        root.addView(buildWeatherCard());
-        root.addView(buildRoomRow());
-        root.addView(buildAppsHeader());
 
-        grid = new GridView(this);
-        grid.setNumColumns(GridView.AUTO_FIT);
-        grid.setColumnWidth(dp(128));
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setHorizontalSpacing(dp(14));
-        grid.setVerticalSpacing(dp(16));
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        grid.setClipToPadding(false);
-        grid.setPadding(0, dp(6), 0, dp(6));
-        adapter = new AppAdapter();
-        grid.setAdapter(adapter);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        grid.setLayoutParams(glp);
-        root.addView(grid);
+        mlp.topMargin = dp(18);
+        main.setLayoutParams(mlp);
+        main.addView(buildWeather(), col(1.5f));
+        main.addView(buildRoomsCol(), col(1.2f));
+        main.addView(buildQuickCol(), col(0.9f));
+        root.addView(main);
+
+        root.addView(sectionLabel("Εφαρμογές", dp(16)));
+        root.addView(buildAppRail());
 
         setContentView(root);
 
         loadApps();
         startClock();
-        refreshWeather();
-        refreshRooms();
-        updateStatus();
+        refreshWeather(); refreshRooms(); updateStatus();
         ui.postDelayed(weatherLoop, 30 * 60 * 1000L);
         ui.postDelayed(roomLoop, 60 * 1000L);
-        ui.postDelayed(statusLoop, 12 * 1000L);
+        ui.postDelayed(statusLoop, 10 * 1000L);
     }
 
-    // ---------- top bar: clock + control icons ----------
+    private LinearLayout.LayoutParams col(float weight) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, weight);
+        lp.leftMargin = dp(8); lp.rightMargin = dp(8);
+        return lp;
+    }
+
+    // ===== top bar =====
     private View buildTopBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout clockBox = new LinearLayout(this);
-        clockBox.setOrientation(LinearLayout.VERTICAL);
-        clockTv = text("", 40, "#EDF0F4", true);
-        dateTv = text("", 15, "#8C97A4", false);
-        clockBox.addView(clockTv);
-        clockBox.addView(dateTv);
-        bar.addView(clockBox, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout cb = new LinearLayout(this);
+        cb.setOrientation(LinearLayout.VERTICAL);
+        cb.addView(text("Καλησπέρα", 15, "#8C97A6", false));
+        clockTv = text("", 44, "#EDF0F4", true);
+        dateTv = text("", 14, "#8C97A6", false);
+        cb.addView(clockTv); cb.addView(dateTv);
+        bar.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        LinearLayout ctrls = new LinearLayout(this);
-        ctrls.setOrientation(LinearLayout.HORIZONTAL);
-        ctrls.setGravity(Gravity.CENTER_VERTICAL);
-        ctrls.addView(buildSpeedPill());
-        ctrls.addView(buildSleepPill());
+        LinearLayout ctr = new LinearLayout(this);
+        ctr.setOrientation(LinearLayout.HORIZONTAL);
+        ctr.setGravity(Gravity.CENTER_VERTICAL);
+        speedPill = buildPill(); sleepPill = buildPill();
+        ctr.addView(speedPill); ctr.addView(sleepPill);
         audioBtn = controlIcon(R.drawable.ic_audio, "audio");
         netBtn = controlIcon(R.drawable.ic_network, "network");
         tsBtn = controlIcon(R.drawable.ic_tailscale, "tailscale");
         speedBtn = controlIcon(R.drawable.ic_speed, "speed");
-        sleepBtn = controlIcon(R.drawable.ic_sleep, "sleep");
-        ctrls.addView(audioBtn);
-        ctrls.addView(netBtn);
-        ctrls.addView(tsBtn);
-        ctrls.addView(speedBtn);
-        ctrls.addView(sleepBtn);
-        ctrls.addView(controlIcon(R.drawable.ic_settings, "settings"));
-        bar.addView(ctrls);
+        sleepBtn = controlIcon(R.drawable.ic_child, "sleep");
+        settingsBtn = controlIcon(R.drawable.ic_settings, "settings");
+        ctr.addView(audioBtn); ctr.addView(netBtn); ctr.addView(tsBtn);
+        ctr.addView(speedBtn); ctr.addView(sleepBtn); ctr.addView(settingsBtn);
+        bar.addView(ctr);
         return bar;
     }
+
+    private int CIRCLE() { return dp(52); }   // +20% over the old 44dp
 
     private ImageButton controlIcon(int res, final String kind) {
         ImageButton ib = new ImageButton(this);
         ib.setImageResource(res);
         ib.setBackgroundResource(R.drawable.circle_bg);
-        ib.setColorFilter(Color.parseColor("#D4DBE4"));
+        ib.setColorFilter(C_NEUTRAL);
         ib.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        int s = dp(44);
+        int s = CIRCLE();
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
         lp.leftMargin = dp(10);
         ib.setLayoutParams(lp);
-        int p = dp(10);
+        int p = dp(13);
         ib.setPadding(p, p, p, p);
         ib.setFocusable(true);
-        ib.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { doControl(kind); }
-        });
-        if (kind.equals("settings")) {
-            ib.setOnLongClickListener(new View.OnLongClickListener() {
-                public boolean onLongClick(View v) {
-                    startActivity(new Intent(MainActivity.this, SetupActivity.class));
-                    return true;
-                }
-            });
-        }
+        ib.setOnClickListener(v -> doControl(kind));
+        if (kind.equals("settings"))
+            ib.setOnLongClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); return true; });
+        if (kind.equals("audio"))
+            ib.setOnLongClickListener(v -> { openAudioPicker(); return true; });
         return ib;
+    }
+
+    private LinearLayout buildPill() {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setBackgroundResource(R.drawable.pill_bg);
+        pill.setPadding(dp(16), 0, dp(16), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, CIRCLE());   // height matches circular icons
+        lp.leftMargin = dp(10);
+        pill.setLayoutParams(lp);
+        pill.setVisibility(View.GONE);
+        return pill;
     }
 
     private void doControl(String kind) {
         try {
-            if (kind.equals("audio")) {
-                Intent i = new Intent();
-                i.setClassName("com.android.systemui",
-                        "com.android.systemui.tv.media.TvMediaOutputDialogActivity");
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
-            } else if (kind.equals("network")) {
-                startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
-            } else if (kind.equals("tailscale")) {
-                Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
-                if (i != null) startActivity(i);
-                else Toast.makeText(this, "Tailscale not installed", Toast.LENGTH_SHORT).show();
-            } else if (kind.equals("sleep")) {
-                cycleSleep();
-            } else if (kind.equals("speed")) {
-                runSpeedTest();
-            } else if (kind.equals("settings")) {
-                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            switch (kind) {
+                case "audio": cycleAudioOutput(); break;
+                case "network": startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); break;
+                case "tailscale": {
+                    Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+                    if (i != null) startActivity(i); else toast("Tailscale not installed");
+                    break;
+                }
+                case "speed": runSpeedTest(); break;
+                case "sleep": cycleSleep(); break;
+                case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
-        } catch (Exception e) {
-            Toast.makeText(this, "Can't open " + kind, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) { toast("Can't open " + kind); }
+    }
+
+    // ===== audio output cycle =====
+    private void openAudioPicker() {
+        try {
+            Intent i = new Intent();
+            i.setClassName("com.android.systemui", "com.android.systemui.tv.media.TvMediaOutputDialogActivity");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { toast("Δεν βρέθηκε επιλογέας ήχου"); }
+    }
+
+    private void cycleAudioOutput() {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null || Build.VERSION.SDK_INT < 31) { openAudioPicker(); return; }
+        try {
+            List<AudioDeviceInfo> devs = am.getAvailableCommunicationDevices();
+            if (devs == null || devs.isEmpty()) { openAudioPicker(); return; }
+            AudioDeviceInfo cur = am.getCommunicationDevice();
+            int idx = 0;
+            if (cur != null)
+                for (int i = 0; i < devs.size(); i++) if (devs.get(i).getId() == cur.getId()) idx = i;
+            AudioDeviceInfo next = devs.get((idx + 1) % devs.size());
+            boolean ok = am.setCommunicationDevice(next);
+            toast("Ήχος → " + audioName(next));
+            updateStatus();
+            if (!ok) openAudioPicker();
+        } catch (Exception e) { openAudioPicker(); }
+    }
+
+    private String audioName(AudioDeviceInfo d) {
+        switch (d.getType()) {
+            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "Ηχείο TV";
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "Ακουστικά";
+            case AudioDeviceInfo.TYPE_USB_HEADSET:
+            case AudioDeviceInfo.TYPE_USB_DEVICE: return "USB";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO: return "Bluetooth";
+            case AudioDeviceInfo.TYPE_HDMI:
+            case AudioDeviceInfo.TYPE_HDMI_ARC: return "HDMI";
+            default:
+                CharSequence p = d.getProductName();
+                return p != null ? p.toString() : "Έξοδος";
         }
     }
 
-    // ---------- weather card ----------
-    private View buildWeatherCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setBackgroundResource(R.drawable.glass_card);
-        card.setPadding(dp(18), dp(14), dp(18), dp(14));
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = dp(16);
-        card.setLayoutParams(clp);
+    // ===== weather =====
+    private View buildWeather() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundResource(R.drawable.glass_card);
+        c.setPadding(dp(20), dp(18), dp(20), dp(16));
 
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 12, "#8C97A4", false));
-        LinearLayout tl = new LinearLayout(this);
-        tl.setOrientation(LinearLayout.HORIZONTAL);
-        tl.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout wtop = new LinearLayout(this);
+        wtop.setOrientation(LinearLayout.HORIZONTAL);
+        wtop.setGravity(Gravity.CENTER_VERTICAL);
         wIcon = new ImageView(this);
         wIcon.setImageResource(R.drawable.ic_w_cloud);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(42), dp(42));
-        il.rightMargin = dp(10);
-        tl.addView(wIcon, il);
-        tl.addView(wTemp = text("–°", 40, "#EDF0F4", true));
-        left.addView(tl);
-        left.addView(wCond = text("Φόρτωση…", 13, "#AEB6C1", false));
-        card.addView(left, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(66), dp(66));
+        il.rightMargin = dp(14);
+        wtop.addView(wIcon, il);
+        LinearLayout wt = new LinearLayout(this); wt.setOrientation(LinearLayout.VERTICAL);
+        wt.addView(wTemp = text("–°", 46, "#EDF0F4", true));
+        wt.addView(wCond = text("Φόρτωση…", 15, "#AEB8C6", false));
+        wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 12, "#7C8798", false));
+        wtop.addView(wt);
+        c.addView(wtop);
 
         LinearLayout stats = new LinearLayout(this);
-        stats.setOrientation(LinearLayout.VERTICAL);
-        wWind = statRow(stats, R.drawable.ic_wind, "–");
-        wRain = statRow(stats, R.drawable.ic_droplet, "–");
-        wGust = statRow(stats, R.drawable.ic_gust, "–");
-        card.addView(stats, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        forecastBox = new LinearLayout(this);
-        forecastBox.setOrientation(LinearLayout.HORIZONTAL);
-        forecastBox.setGravity(Gravity.END);
-        card.addView(forecastBox, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
-        return card;
-    }
-
-    private TextView statRow(LinearLayout parent, int icon, String val) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(3), 0, dp(3));
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        lp.rightMargin = dp(8);
-        row.addView(iv, lp);
-        TextView tv = text(val, 13, "#D6DCE4", false);
-        row.addView(tv);
-        parent.addView(row);
-        return tv;
-    }
-
-    private void fillForecast(Weather w) {
-        forecastBox.removeAllViews();
-        for (int i = 0; i < 3; i++) {
-            if (w.hLabel[i] == null || w.hLabel[i].isEmpty()) continue;
-            forecastBox.addView(forecastCol(w.hLabel[i], iconFor(w.hCode[i]),
-                    Math.round(w.hTemp[i]) + "°"));
-        }
-        forecastBox.addView(forecastCol(w.tmrLabel, iconFor(w.tmrCode),
-                Math.round(w.tmrHi) + "°"));
-    }
-
-    private View forecastCol(String label, int icon, String temp) {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(8), 0, dp(8), 0);
-        col.addView(text(label, 10, "#8C97A4", false));
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(20), dp(20));
-        lp.topMargin = dp(3); lp.bottomMargin = dp(3);
-        col.addView(iv, lp);
-        col.addView(text(temp, 12, "#D6DCE4", false));
-        return col;
-    }
-
-    private int iconFor(int code) {
-        if (code == 0 || code == 1) return R.drawable.ic_w_clear;
-        if (code == 2) return R.drawable.ic_w_partly;
-        if (code == 3) return R.drawable.ic_w_cloud;
-        if (code == 45 || code == 48) return R.drawable.ic_w_fog;
-        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return R.drawable.ic_w_snow;
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95)) return R.drawable.ic_w_rain;
-        return R.drawable.ic_w_cloud;
-    }
-
-    // ---------- room row ----------
-    private View buildRoomRow() {
-        roomRow = new LinearLayout(this);
-        roomRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
-        roomRow.setLayoutParams(lp);
-        return roomRow;
+        slp.topMargin = dp(16);
+        stats.setLayoutParams(slp);
+        wRain = statChip(stats, R.drawable.ic_droplet, "Βροχή", "–");
+        wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
+        wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
+        c.addView(stats);
+
+        LinearLayout fh = new LinearLayout(this);
+        fh.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams fhlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fhlp.topMargin = dp(16); fhlp.bottomMargin = dp(4);
+        fh.setLayoutParams(fhlp);
+        fh.addView(text("ΠΡΟΓΝΩΣΗ 8 ΩΡΩΝ", 11, "#8A94A6", false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView lg = text("βροχή  άνεμος", 11, "#8A94A6", false);
+        fh.addView(lg);
+        c.addView(fh);
+
+        forecast = new ForecastView(this);
+        c.addView(forecast, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return c;
+    }
+
+    private TextView statChip(LinearLayout parent, int icon, String label, String val) {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor("#33000000"));
+        g.setCornerRadius(dp(14));
+        chip.setBackground(g);
+        chip.setPadding(dp(12), dp(9), dp(12), dp(9));
+        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView iv = new ImageView(this); iv.setImageResource(icon); iv.setColorFilter(Color.parseColor("#8FB7E6"));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(15), dp(15)); il.rightMargin = dp(6);
+        row.addView(iv, il);
+        row.addView(text(label, 10, "#8A94A6", false));
+        chip.addView(row);
+        TextView v = text(val, 18, "#ECEFF3", true);
+        chip.addView(v);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        clp.rightMargin = dp(8);
+        parent.addView(chip, clp);
+        return v;
+    }
+
+    // ===== rooms =====
+    private View buildRoomsCol() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.addView(sectionLabel("Δωμάτια", 0));
+        roomsGrid = new LinearLayout(this);
+        roomsGrid.setOrientation(LinearLayout.VERTICAL);
+        c.addView(roomsGrid, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return c;
     }
 
     private void showConnectTile() {
-        roomRow.removeAllViews();
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackgroundResource(R.drawable.app_tile_bg);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(16), dp(16), dp(16), dp(16));
-        tile.setFocusable(true);
-        tile.addView(text("Connect Home Assistant", 15, "#EDF0F4", true));
-        tile.addView(text("Enter your HA URL + token to show room temperature & humidity",
-                12, "#9AA6B2", false));
-        tile.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SetupActivity.class));
-            }
-        });
-        roomRow.addView(tile, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        roomsGrid.removeAllViews();
+        LinearLayout t = glassTile();
+        t.setGravity(Gravity.CENTER);
+        t.setFocusable(true);
+        t.setBackgroundResource(R.drawable.app_tile_bg);
+        t.addView(text("Σύνδεση Home Assistant", 15, "#EDF0F4", true));
+        t.addView(text("Προσθέστε URL + token για θερμοκρασία δωματίων", 11, "#9AA6B2", false));
+        t.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
+        roomsGrid.addView(t, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
 
     private void showRooms(List<HaClient.Room> rooms) {
-        roomRow.removeAllViews();
-        for (HaClient.Room r : rooms) {
-            LinearLayout tile = new LinearLayout(this);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setBackgroundResource(R.drawable.glass_card);
-            tile.setPadding(dp(14), dp(10), dp(14), dp(10));
-            tile.addView(text(r.name, 12, "#8C97A4", false));
-            tile.addView(text(r.ok ? r.temp : "–", 22, "#EDF0F4", true));
-            LinearLayout hr = new LinearLayout(this);
-            hr.setOrientation(LinearLayout.HORIZONTAL);
-            hr.setGravity(Gravity.CENTER_VERTICAL);
-            ImageView dv = new ImageView(this);
-            dv.setImageResource(R.drawable.ic_droplet);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(13), dp(13));
-            dl.rightMargin = dp(5);
-            hr.addView(dv, dl);
-            hr.addView(text(r.hum, 12, "#8FB8E0", false));
-            tile.addView(hr);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.rightMargin = dp(10);
-            roomRow.addView(tile, tlp);
+        roomsGrid.removeAllViews();
+        int[] tints = {Color.parseColor("#F2A65C"), Color.parseColor("#7FB2E6"),
+                Color.parseColor("#6FE3B8"), Color.parseColor("#F2A65C")};
+        int n = Math.min(4, rooms.size());
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int ci = 0; ci < 2; ci++) {
+                int i = r * 2 + ci;
+                LinearLayout cell;
+                if (i < n) cell = roomTile(rooms.get(i), tints[i % tints.length]);
+                else { cell = glassTile(); cell.setVisibility(View.INVISIBLE); }
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                clp.rightMargin = (ci == 0) ? dp(8) : 0;
+                row.addView(cell, clp);
+            }
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            rlp.bottomMargin = (r == 0) ? dp(8) : 0;
+            roomsGrid.addView(row, rlp);
         }
     }
 
-    private View buildAppsHeader() {
-        TextView h = text("Apps", 13, "#7E8894", false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(16); lp.bottomMargin = dp(4);
-        h.setLayoutParams(lp);
-        return h;
+    private LinearLayout roomTile(HaClient.Room room, int tint) {
+        LinearLayout t = glassTile();
+        t.addView(circleBadge(dp(40), tint, R.drawable.ic_temp));
+        LinearLayout sp = new LinearLayout(this);
+        t.addView(sp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        t.addView(text(room.name, 13, "#8C97A6", false));
+        LinearLayout tr = new LinearLayout(this); tr.setOrientation(LinearLayout.HORIZONTAL);
+        tr.setGravity(Gravity.CENTER_VERTICAL);
+        tr.addView(text(room.ok ? room.temp : "–", 20, "#ECEFF3", true));
+        TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
+        tr.addView(h);
+        t.addView(tr);
+        return t;
     }
 
-    // ---------- clock ----------
+    private LinearLayout glassTile() {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setBackgroundResource(R.drawable.glass_card);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        return t;
+    }
+
+    private ImageView circleBadge(int size, int tint, int iconRes) {
+        ImageView iv = new ImageView(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor((0x38 << 24) | (tint & 0xFFFFFF));
+        iv.setBackground(g);
+        iv.setImageResource(iconRes);
+        iv.setColorFilter(tint);
+        int pad = Math.round(size * 0.24f);
+        iv.setPadding(pad, pad, pad, pad);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+        return iv;
+    }
+
+    // ===== quick controls =====
+    private View buildQuickCol() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.addView(sectionLabel("Γρήγορα", 0));
+        quickGrid = new LinearLayout(this);
+        quickGrid.setOrientation(LinearLayout.VERTICAL);
+        c.addView(quickGrid, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        buildQuickTiles();
+        return c;
+    }
+
+    private void buildQuickTiles() {
+        quickGrid.removeAllViews();
+        List<String[]> items = Prefs.quick(this);
+        int[] tints = {C_GREEN, Color.parseColor("#F2A65C"),
+                Color.parseColor("#7FB2E6"), Color.parseColor("#B9C2CF")};
+        for (int i = 0; i < items.size(); i++) {
+            final String[] q = items.get(i);
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.HORIZONTAL);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setBackgroundResource(R.drawable.app_tile_bg);
+            t.setPadding(dp(14), dp(10), dp(14), dp(10));
+            t.setFocusable(true); t.setClickable(true);
+            t.addView(circleBadge(dp(40), tints[i % tints.length], quickIcon(q[1])));
+            LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams txlp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            txlp.leftMargin = dp(12);
+            tx.addView(text(q[0], 13, "#ECEFF3", true));
+            tx.addView(text("tap", 10, "#939DAC", false));
+            t.addView(tx, txlp);
+            t.setOnClickListener(v -> doQuick(q));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            lp.bottomMargin = (i < items.size() - 1) ? dp(8) : 0;
+            quickGrid.addView(t, lp);
+        }
+    }
+
+    private int quickIcon(String key) {
+        if ("bulb".equals(key)) return R.drawable.ic_bulb;
+        if ("heat".equals(key)) return R.drawable.ic_heat;
+        if ("scene".equals(key)) return R.drawable.ic_scene;
+        if ("power".equals(key)) return R.drawable.ic_power;
+        return R.drawable.ic_bulb;
+    }
+
+    private void doQuick(final String[] q) {
+        if (!Prefs.configured(this)) { startActivity(new Intent(this, SetupActivity.class)); return; }
+        final String base = Prefs.base(this), token = Prefs.token(this);
+        final String[] ds = q[2].split("\\.", 2);
+        if (ds.length < 2) { toast("Λάθος ρύθμιση"); return; }
+        net.execute(() -> {
+            final boolean ok = HaClient.callService(base, token, ds[0], ds[1], q[3]);
+            ui.post(() -> toast(ok ? q[0] + " ✓" : q[0] + " ✗"));
+        });
+    }
+
+    // ===== app rail =====
+    private View buildAppRail() {
+        HorizontalScrollView sv = new HorizontalScrollView(this);
+        sv.setHorizontalScrollBarEnabled(false);
+        sv.setClipChildren(false); sv.setClipToPadding(false);
+        LinearLayout.LayoutParams svlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        svlp.topMargin = dp(4);
+        sv.setLayoutParams(svlp);
+        appRow = new LinearLayout(this);
+        appRow.setOrientation(LinearLayout.HORIZONTAL);
+        appRow.setClipChildren(false); appRow.setPadding(dp(4), dp(10), dp(4), dp(14));
+        sv.addView(appRow);
+        return sv;
+    }
+
+    private void rebuildAppRow() {
+        appRow.removeAllViews();
+        for (AppItem a : visibleApps()) appRow.addView(appTile(a));
+    }
+
+    private View appTile(final AppItem a) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        final LinearLayout tile = new LinearLayout(this);
+        tile.setGravity(Gravity.CENTER);
+        tile.setBackgroundResource(R.drawable.app_tile_bg);
+        int ts = dp(74);
+        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
+        ImageView icon = new ImageView(this);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (a.icon != null) icon.setImageDrawable(a.icon); else icon.setImageResource(R.drawable.ic_launcher);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(50), dp(50)));
+        cell.addView(tile, new LinearLayout.LayoutParams(ts, ts));
+
+        final TextView label = text(a.label, 11, "#C7CED8", false);
+        label.setGravity(Gravity.CENTER);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = dp(6);
+        cell.addView(label, llp);
+
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.rightMargin = dp(12);
+        cell.setLayoutParams(clp);
+
+        cell.setFocusable(true); cell.setClickable(true); cell.setLongClickable(true);
+        cell.setTag(a);
+        cell.setOnFocusChangeListener((v, has) -> {
+            float sc = has ? 1.14f : 1f;
+            v.animate().scaleX(sc).scaleY(sc).setDuration(130).start();
+            label.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#C7CED8"));
+        });
+        cell.setOnClickListener(v -> { AppItem it = (AppItem) v.getTag(); if (editMode) toggleHidden(it); else launchApp(it); });
+        cell.setOnLongClickListener(v -> { toggleHidden((AppItem) v.getTag()); return true; });
+        return cell;
+    }
+
+    private View sectionLabel(String s, int topMargin) {
+        TextView t = text(s, 13, "#8A94A6", false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = topMargin; lp.bottomMargin = dp(8); lp.leftMargin = dp(2);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    // ===== clock =====
     private final Runnable clockTick = new Runnable() {
         public void run() {
             java.util.Date now = new java.util.Date();
@@ -385,177 +560,125 @@ public class MainActivity extends Activity {
     };
     private void startClock() { clockTick.run(); }
 
-    // ---------- weather / rooms loops ----------
-    private final Runnable weatherLoop = new Runnable() {
-        public void run() { refreshWeather(); ui.postDelayed(this, 30 * 60 * 1000L); }
-    };
-    private final Runnable roomLoop = new Runnable() {
-        public void run() { refreshRooms(); ui.postDelayed(this, 60 * 1000L); }
-    };
+    // ===== loops =====
+    private final Runnable weatherLoop = new Runnable() { public void run() { refreshWeather(); ui.postDelayed(this, 30 * 60 * 1000L); } };
+    private final Runnable roomLoop = new Runnable() { public void run() { refreshRooms(); ui.postDelayed(this, 60 * 1000L); } };
+    private final Runnable statusLoop = new Runnable() { public void run() { updateStatus(); ui.postDelayed(this, 10 * 1000L); } };
 
     private void refreshWeather() {
-        net.execute(new Runnable() {
-            public void run() {
-                try {
-                    final Weather w = Weather.fetch();
-                    ui.post(new Runnable() {
-                        public void run() {
-                            wIcon.setImageResource(iconFor(w.code));
-                            wTemp.setText(Math.round(w.tempNow) + "°");
-                            wCond.setText(Weather.label(w.code) + "  ·  Μεγ " + Math.round(w.hi)
-                                    + "°  Ελ " + Math.round(w.lo) + "°");
-                            wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());
-                            wRain.setText(String.format(Locale.US, "%.1f χιλ · %d%%", w.rainMm, w.precipProb));
-                            wGust.setText("ριπές " + Math.round(w.gustKmh) + " χλμ/ώ");
-                            fillForecast(w);
-                        }
-                    });
-                } catch (final Exception e) {
-                    ui.post(new Runnable() {
-                        public void run() { wCond.setText("Μη διαθέσιμο"); }
-                    });
-                }
+        net.execute(() -> {
+            try {
+                final Weather w = Weather.fetch();
+                ui.post(() -> {
+                    wIcon.setImageResource(Weather.iconFor(w.code));
+                    wTemp.setText(Math.round(w.tempNow) + "°");
+                    wCond.setText(Weather.label(w.code) + " · αίσθηση " + Math.round(w.tempNow) + "°");
+                    wRain.setText(String.format(Locale.US, "%.1f", w.rainMm));
+                    wWind.setText(Math.round(w.windKmh) + " " + w.windDir());
+                    wGust.setText(Math.round(w.gustKmh) + "");
+                    forecast.setData(w);
+                });
+            } catch (Exception e) {
+                ui.post(() -> wCond.setText("Μη διαθέσιμο"));
             }
         });
     }
 
     private void refreshRooms() {
         if (!Prefs.configured(this)) { showConnectTile(); return; }
-        final String base = Prefs.base(this);
-        final String token = Prefs.token(this);
+        final String base = Prefs.base(this), token = Prefs.token(this);
         final List<String[]> rooms = Prefs.rooms(this);
-        net.execute(new Runnable() {
-            public void run() {
-                final List<HaClient.Room> res = HaClient.fetch(base, token, rooms);
-                ui.post(new Runnable() { public void run() { showRooms(res); } });
-            }
+        net.execute(() -> {
+            final List<HaClient.Room> res = HaClient.fetch(base, token, rooms);
+            ui.post(() -> showRooms(res));
         });
     }
 
-    // ---------- speed test ----------
-    private View buildSpeedPill() {
-        speedPill = new LinearLayout(this);
-        speedPill.setOrientation(LinearLayout.HORIZONTAL);
-        speedPill.setGravity(Gravity.CENTER_VERTICAL);
-        speedPill.setBackgroundResource(R.drawable.glass_card);
-        speedPill.setPadding(dp(12), dp(6), dp(12), dp(6));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(12);
-        speedPill.setLayoutParams(lp);
-        speedPill.setVisibility(View.GONE);
-        return speedPill;
+    // ===== status icons (with flashing) =====
+    private void updateStatus() {
+        audioBtn.setImageResource(isHeadset() ? R.drawable.ic_audio : R.drawable.ic_speaker);
+        applyState(audioBtn, ST_NEUTRAL);
+        int[] n = netState();
+        applyState(netBtn, n[0]);
+        applyState(tsBtn, isVpnActive() ? ST_GREEN : ST_RED);
     }
 
-    private View speedSeg(int icon, int tint, String val, boolean last) {
-        LinearLayout seg = new LinearLayout(this);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
-        iv.setColorFilter(tint);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(15), dp(15));
-        il.rightMargin = dp(5);
-        seg.addView(iv, il);
-        TextView tv = text(val, 14, "#EDF0F4", true);
-        seg.addView(tv);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (!last) sl.rightMargin = dp(14);
-        seg.setLayoutParams(sl);
-        return seg;
+    private void applyState(ImageButton b, int state) {
+        Integer prev = (Integer) b.getTag();
+        if (prev != null && prev == state) return;
+        b.setTag(state);
+        b.clearAnimation();
+        if (state == ST_GREEN) { b.setColorFilter(C_GREEN); b.setAlpha(1f); }
+        else if (state == ST_NEUTRAL) { b.setColorFilter(C_NEUTRAL); b.setAlpha(1f); }
+        else {
+            b.setColorFilter(state == ST_RED ? C_RED : C_ORANGE);
+            AlphaAnimation a = new AlphaAnimation(1f, 0.2f);
+            a.setDuration(550); a.setRepeatMode(Animation.REVERSE); a.setRepeatCount(Animation.INFINITE);
+            b.startAnimation(a);
+        }
     }
 
-    private void runSpeedTest() {
-        if (speedRunning) return;
-        speedRunning = true;
-        speedBtn.setColorFilter(C_GREEN);
-        speedPill.removeAllViews();
-        speedPill.addView(text("Μέτρηση ταχύτητας…", 14, "#EDF0F4", true));
-        speedPill.setVisibility(View.VISIBLE);
-        net.execute(new Runnable() {
-            public void run() {
-                final SpeedTest.Result r = SpeedTest.run();
-                ui.post(new Runnable() {
-                    public void run() {
-                        speedPill.removeAllViews();
-                        if (!r.ok) {
-                            speedPill.addView(text("Speed test απέτυχε", 14, "#E2574B", true));
-                        } else {
-                            speedPill.addView(speedSeg(R.drawable.ic_dl, C_GREEN,
-                                    fmtMbps(r.downMbps), false));
-                            speedPill.addView(speedSeg(R.drawable.ic_ul, Color.parseColor("#6FA8E0"),
-                                    fmtMbps(r.upMbps), false));
-                            speedPill.addView(speedSeg(R.drawable.ic_lat, Color.parseColor("#E6B45A"),
-                                    Math.round(r.latMs) + "ms", false));
-                            speedPill.addView(speedSeg(R.drawable.ic_jit, Color.parseColor("#C58AE2"),
-                                    Math.round(r.jitMs) + "ms", true));
-                        }
-                        speedBtn.setColorFilter(C_NEUTRAL);
-                        speedRunning = false;
-                        ui.postDelayed(new Runnable() {
-                            public void run() { speedPill.setVisibility(View.GONE); }
-                        }, 5000);
-                    }
-                });
+    /** returns {state} for wifi icon: green validated, orange connected-no-internet, red offline. */
+    private int[] netState() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network act = cm != null ? cm.getActiveNetwork() : null;
+            NetworkCapabilities nc = act != null ? cm.getNetworkCapabilities(act) : null;
+            if (nc == null) return new int[]{ST_RED};
+            if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return new int[]{ST_GREEN};
+            return new int[]{ST_ORANGE};
+        } catch (Exception e) { return new int[]{ST_RED}; }
+    }
+
+    private boolean isHeadset() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                    int t = d.getType();
+                    if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                            || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                            || t == AudioDeviceInfo.TYPE_USB_HEADSET) return true;
+                }
+                return false;
             }
-        });
+            return am.isWiredHeadsetOn() || am.isBluetoothA2dpOn();
+        } catch (Exception e) { return false; }
     }
 
-    private String fmtMbps(double v) {
-        if (v >= 100) return Math.round(v) + "";
-        return String.format(Locale.US, "%.1f", v);
+    private boolean isVpnActive() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            for (Network nw : cm.getAllNetworks()) {
+                NetworkCapabilities nc = cm.getNetworkCapabilities(nw);
+                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+            }
+            return false;
+        } catch (Exception e) { return false; }
     }
 
-    // ---------- sleep timer ----------
-    private View buildSleepPill() {
-        sleepPill = new LinearLayout(this);
-        sleepPill.setOrientation(LinearLayout.HORIZONTAL);
-        sleepPill.setGravity(Gravity.CENTER_VERTICAL);
-        sleepPill.setBackgroundResource(R.drawable.glass_card);
-        sleepPill.setPadding(dp(12), dp(6), dp(12), dp(6));
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(R.drawable.ic_sleep);
-        iv.setColorFilter(C_NEUTRAL);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(16), dp(16));
-        il.rightMargin = dp(7);
-        sleepPill.addView(iv, il);
-        sleepPillText = text("", 14, "#EDF0F4", true);
-        sleepPill.addView(sleepPillText);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = dp(12);
-        sleepPill.setLayoutParams(lp);
-        sleepPill.setVisibility(View.GONE);
-        return sleepPill;
-    }
+    @Override protected void onResume() { super.onResume(); updateStatus(); }
 
+    // ===== sleep timer =====
     private void cycleSleep() {
         int next = (sleepMin == 0) ? 15 : (sleepMin == 15) ? 30 : 0;
-        if (next == 0) cancelSleep();
-        else startSleep(next);
+        if (next == 0) cancelSleep(); else startSleep(next);
     }
-
     private void startSleep(int min) {
-        sleepMin = min;
-        sleepEndElapsed = SystemClock.elapsedRealtime() + min * 60000L;
-        sleepRunning = true;
-        sleepPill.setVisibility(View.VISIBLE);
+        sleepMin = min; sleepEndElapsed = SystemClock.elapsedRealtime() + min * 60000L; sleepRunning = true;
+        showPill(sleepPill, R.drawable.ic_child, "");
+        sleepPillText = (TextView) ((LinearLayout) sleepPill).getChildAt(1);
         sleepBtn.setColorFilter(C_GREEN);
-        ui.removeCallbacks(sleepTick);
-        ui.post(sleepTick);
-        Toast.makeText(this, "Ύπνος σε " + min + "′", Toast.LENGTH_SHORT).show();
+        ui.removeCallbacks(sleepTick); ui.post(sleepTick);
+        toast("Ύπνος σε " + min + "′");
     }
-
     private void cancelSleep() {
-        sleepRunning = false;
-        sleepMin = 0;
-        ui.removeCallbacks(sleepTick);
-        sleepPill.setVisibility(View.GONE);
-        sleepBtn.setColorFilter(C_NEUTRAL);
-        Toast.makeText(this, "Χρονοδιακόπτης ύπνου: ανενεργός", Toast.LENGTH_SHORT).show();
+        sleepRunning = false; sleepMin = 0; ui.removeCallbacks(sleepTick);
+        sleepPill.setVisibility(View.GONE); sleepBtn.setColorFilter(C_NEUTRAL);
+        toast("Χρονοδιακόπτης ύπνου: ανενεργός");
     }
-
     private final Runnable sleepTick = new Runnable() {
         public void run() {
             if (!sleepRunning) return;
@@ -566,156 +689,99 @@ public class MainActivity extends Activity {
             ui.postDelayed(this, 1000);
         }
     };
-
     private void fireSleep() {
-        sleepRunning = false;
-        sleepPill.setVisibility(View.GONE);
-        sleepBtn.setColorFilter(C_NEUTRAL);
+        sleepRunning = false; sleepPill.setVisibility(View.GONE); sleepBtn.setColorFilter(C_NEUTRAL);
         try {
             final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
             tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 900);
-            ui.postDelayed(new Runnable() { public void run() { try { tg.release(); } catch (Exception e) {} } }, 1500);
-        } catch (Exception e) { /* ignore */ }
-        ui.postDelayed(new Runnable() { public void run() { doSleep(); } }, 1400);
+            ui.postDelayed(() -> { try { tg.release(); } catch (Exception e) {} }, 1500);
+        } catch (Exception e) {}
+        ui.postDelayed(this::doSleep, 1400);
     }
-
     private void doSleep() {
         try {
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
             ComponentName cn = new ComponentName(this, SleepAdmin.class);
-            if (dpm != null && dpm.isAdminActive(cn)) {
-                dpm.lockNow();
-            } else {
-                Toast.makeText(this, "Ενεργοποιήστε το Sleep admin για σβήσιμο", Toast.LENGTH_LONG).show();
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "Can't sleep: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-        }
+            if (dpm != null && dpm.isAdminActive(cn)) dpm.lockNow();
+            else toast("Ενεργοποιήστε το Sleep admin");
+        } catch (Exception e) { toast("Sleep error"); }
     }
 
-    // ---------- status icons ----------
-    private final Runnable statusLoop = new Runnable() {
-        public void run() { updateStatus(); ui.postDelayed(this, 12 * 1000L); }
-    };
-
-    private void updateStatus() {
-        // audio output: headset/bluetooth vs speaker
-        boolean headset = isHeadset();
-        audioBtn.setImageResource(headset ? R.drawable.ic_audio : R.drawable.ic_speaker);
-        audioBtn.setColorFilter(C_NEUTRAL);
-        // network + VPN (tailscale)
-        boolean online = isOnline();
-        boolean vpn = isVpnActive();
-        netBtn.setColorFilter(online ? C_GREEN : C_RED);
-        tsBtn.setColorFilter(vpn ? C_GREEN : C_RED);
-    }
-
-    private boolean isHeadset() {
-        try {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (am == null) return false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-                    int t = d.getType();
-                    if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                            || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
-                            || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-                            || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                            || t == AudioDeviceInfo.TYPE_USB_HEADSET) {
-                        return true;
-                    }
+    // ===== speed test =====
+    private void runSpeedTest() {
+        if (speedRunning) return;
+        speedRunning = true; speedBtn.setColorFilter(C_GREEN);
+        speedPill.removeAllViews();
+        speedPill.addView(text("Μέτρηση…", 16, "#EDF0F4", true));
+        speedPill.setVisibility(View.VISIBLE);
+        net.execute(() -> {
+            final SpeedTest.Result r = SpeedTest.run();
+            ui.post(() -> {
+                speedPill.removeAllViews();
+                if (!r.ok) speedPill.addView(text("Speed test ✗", 16, "#E2574B", true));
+                else {
+                    speedSeg(R.drawable.ic_dl, C_GREEN, fmtMbps(r.downMbps));
+                    speedSeg(R.drawable.ic_ul, Color.parseColor("#6FA8E0"), fmtMbps(r.upMbps));
+                    speedSeg(R.drawable.ic_lat, Color.parseColor("#E6B45A"), Math.round(r.latMs) + "ms");
+                    speedSeg(R.drawable.ic_jit, Color.parseColor("#C58AE2"), Math.round(r.jitMs) + "ms");
                 }
-                return false;
-            }
-            return am.isWiredHeadsetOn() || am.isBluetoothA2dpOn();
-        } catch (Exception e) {
-            return false;
-        }
+                speedBtn.setColorFilter(C_NEUTRAL); speedRunning = false;
+                ui.postDelayed(() -> speedPill.setVisibility(View.GONE), 5000);
+            });
+        });
+    }
+    private void speedSeg(int icon, int tint, String val) {
+        ImageView iv = new ImageView(this); iv.setImageResource(icon); iv.setColorFilter(tint);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(18), dp(18));
+        il.rightMargin = dp(5); il.leftMargin = speedPill.getChildCount() > 0 ? dp(12) : 0;
+        speedPill.addView(iv, il);
+        speedPill.addView(text(val, 16, "#ECEFF3", true));
+    }
+    private String fmtMbps(double v) { return v >= 100 ? Math.round(v) + "" : String.format(Locale.US, "%.1f", v); }
+
+    private void showPill(LinearLayout pill, int icon, String val) {
+        pill.removeAllViews();
+        ImageView iv = new ImageView(this); iv.setImageResource(icon); iv.setColorFilter(C_NEUTRAL);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(20), dp(20)); il.rightMargin = dp(8);
+        pill.addView(iv, il);
+        pill.addView(text(val, 16, "#EDF0F4", true));
+        pill.setVisibility(View.VISIBLE);
     }
 
-    private boolean isOnline() {
-        try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return false;
-            Network n = cm.getActiveNetwork();
-            if (n == null) return false;
-            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private boolean isVpnActive() {
-        try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return false;
-            for (Network n : cm.getAllNetworks()) {
-                NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
-            }
-            return false;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        updateStatus();
-    }
-
-    // ---------- apps ----------
+    // ===== apps =====
     private void loadApps() {
         PackageManager pm = getPackageManager();
         Map<String, AppItem> map = new LinkedHashMap<>();
         collect(pm, map, Intent.CATEGORY_LEANBACK_LAUNCHER);
         collect(pm, map, Intent.CATEGORY_LAUNCHER);
-        apps.clear();
-        apps.addAll(map.values());
+        apps.clear(); apps.addAll(map.values());
         Collections.sort(apps, new Comparator<AppItem>() {
-            public int compare(AppItem a, AppItem b) {
-                return a.label.compareToIgnoreCase(b.label);
-            }
+            public int compare(AppItem a, AppItem b) { return a.label.compareToIgnoreCase(b.label); }
         });
-        adapter.notifyDataSetChanged();
+        rebuildAppRow();
     }
-
     private void collect(PackageManager pm, Map<String, AppItem> map, String category) {
-        Intent it = new Intent(Intent.ACTION_MAIN);
-        it.addCategory(category);
+        Intent it = new Intent(Intent.ACTION_MAIN); it.addCategory(category);
         for (ResolveInfo ri : pm.queryIntentActivities(it, 0)) {
             String pkg = ri.activityInfo.packageName;
-            if (pkg.equals(getPackageName())) continue;
-            if (map.containsKey(pkg)) continue;
+            if (pkg.equals(getPackageName()) || map.containsKey(pkg)) continue;
             Intent launch = pm.getLaunchIntentForPackage(pkg);
             if (launch == null) continue;
             AppItem ai = new AppItem();
-            ai.pkg = pkg;
-            ai.label = ri.loadLabel(pm).toString();
+            ai.pkg = pkg; ai.label = ri.loadLabel(pm).toString();
             try { ai.icon = ri.loadIcon(pm); } catch (Exception e) { ai.icon = null; }
-            ai.intent = launch;
-            map.put(pkg, ai);
+            ai.intent = launch; map.put(pkg, ai);
         }
     }
-
     private void launchApp(AppItem a) {
-        try {
-            a.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(a.intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "Can't open " + a.label, Toast.LENGTH_SHORT).show();
-        }
+        try { a.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(a.intent); }
+        catch (Exception e) { toast("Can't open " + a.label); }
     }
-
     private void toggleHidden(AppItem a) {
-        if (hidden.contains(a.pkg)) hidden.remove(a.pkg);
-        else hidden.add(a.pkg);
+        if (hidden.contains(a.pkg)) hidden.remove(a.pkg); else hidden.add(a.pkg);
         Prefs.get(this).edit().putStringSet(Prefs.K_HIDDEN, new HashSet<>(hidden)).apply();
-        adapter.notifyDataSetChanged();
+        rebuildAppRow();
     }
-
     private List<AppItem> visibleApps() {
         if (editMode) return apps;
         List<AppItem> v = new ArrayList<>();
@@ -723,105 +789,30 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent e) {
+    @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            editMode = !editMode;
-            adapter.notifyDataSetChanged();
-            Toast.makeText(this, editMode ? "Edit mode: long-press to hide/show"
-                    : "Done", Toast.LENGTH_SHORT).show();
+            editMode = !editMode; rebuildAppRow();
+            toast(editMode ? "Επεξεργασία: κράτα πατημένο για απόκρυψη" : "Έτοιμο");
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_BACK && editMode) {
-            editMode = false;
-            adapter.notifyDataSetChanged();
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_BACK) return true; // stay home
+        if (keyCode == KeyEvent.KEYCODE_BACK && editMode) { editMode = false; rebuildAppRow(); return true; }
+        if (keyCode == KeyEvent.KEYCODE_BACK) return true;
         return super.onKeyDown(keyCode, e);
     }
 
-    static class AppItem {
-        String pkg, label;
-        Drawable icon;
-        Intent intent;
-    }
-
-    // ---------- adapter (per-tile listeners: the v1 click bug fix) ----------
-    private class AppAdapter extends BaseAdapter {
-        public int getCount() { return visibleApps().size(); }
-        public Object getItem(int i) { return visibleApps().get(i); }
-        public long getItemId(int i) { return i; }
-
-        public View getView(int pos, View convert, ViewGroup parent) {
-            List<AppItem> list = visibleApps();
-            final AppItem it = list.get(pos);
-            LinearLayout cell;
-            ImageView icon;
-            TextView label;
-            if (convert instanceof LinearLayout) {
-                cell = (LinearLayout) convert;
-                icon = (ImageView) cell.getChildAt(0);
-                label = (TextView) cell.getChildAt(1);
-            } else {
-                cell = new LinearLayout(MainActivity.this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setBackgroundResource(R.drawable.app_tile_bg);
-                cell.setPadding(dp(10), dp(12), dp(10), dp(10));
-                icon = new ImageView(MainActivity.this);
-                LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(56), dp(56));
-                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                cell.addView(icon, il);
-                label = new TextView(MainActivity.this);
-                label.setTextColor(Color.parseColor("#C7CED8"));
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                label.setGravity(Gravity.CENTER);
-                label.setSingleLine(true);
-                label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                ll.topMargin = dp(6);
-                cell.addView(label, ll);
-                cell.setFocusable(true);
-                cell.setFocusableInTouchMode(false);
-                cell.setClickable(true);
-                cell.setLongClickable(true);
-            }
-            if (it.icon != null) icon.setImageDrawable(it.icon);
-            else icon.setImageResource(R.drawable.ic_launcher);
-            label.setText(it.label);
-            boolean isHidden = hidden.contains(it.pkg);
-            cell.setAlpha(editMode && isHidden ? 0.4f : 1f);
-            cell.setTag(it);
-            cell.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    AppItem a = (AppItem) v.getTag();
-                    if (editMode) toggleHidden(a);
-                    else launchApp(a);
-                }
-            });
-            cell.setOnLongClickListener(new View.OnLongClickListener() {
-                public boolean onLongClick(View v) {
-                    toggleHidden((AppItem) v.getTag());
-                    return true;
-                }
-            });
-            return cell;
-        }
-    }
+    static class AppItem { String pkg, label; Drawable icon; Intent intent; }
 
     private TextView text(String s, int sp, String color, boolean bold) {
         TextView tv = new TextView(this);
-        tv.setText(s);
-        tv.setTextColor(Color.parseColor(color));
+        tv.setText(s); tv.setTextColor(Color.parseColor(color));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
         return tv;
     }
 
-    @Override
-    protected void onDestroy() {
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    @Override protected void onDestroy() {
         super.onDestroy();
         ui.removeCallbacksAndMessages(null);
         net.shutdownNow();

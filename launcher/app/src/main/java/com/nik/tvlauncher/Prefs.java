@@ -12,6 +12,14 @@ public class Prefs {
     public static final String K_TOKEN = "ha_token";
     public static final String K_ROOMS = "ha_rooms";
     public static final String K_HIDDEN = "hidden_apps";
+    public static final String K_QUICK = "quick_controls";
+
+    // Label | iconKey(bulb|heat|scene|power) | domain.service | entity_id
+    public static final String DEFAULT_QUICK =
+        "Φώτα σαλονιού|bulb|homeassistant.toggle|light.living_room\n" +
+        "Θέρμανση|heat|homeassistant.toggle|climate.main\n" +
+        "Σκηνή ταινίας|scene|scene.turn_on|scene.movie\n" +
+        "Όλα κλειστά|power|homeassistant.turn_off|all";
 
     public static final String DEFAULT_ROOMS =
         "Living=sensor.living_room_temperature,sensor.living_room_humidity\n" +
@@ -21,6 +29,22 @@ public class Prefs {
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    public static String quickRaw(Context c) { return get(c).getString(K_QUICK, DEFAULT_QUICK); }
+
+    /** Parse quick controls "Label|iconKey|domain.service|entity" -> {label,icon,domain.service,entity}. */
+    public static List<String[]> quick(Context c) {
+        List<String[]> out = new ArrayList<>();
+        for (String raw : quickRaw(c).split("\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            String[] p = line.split("\\|");
+            if (p.length < 4) continue;
+            out.add(new String[]{p[0].trim(), p[1].trim(), p[2].trim(), p[3].trim()});
+            if (out.size() >= 4) break;
+        }
+        return out;
     }
 
     public static String base(Context c)  { return get(c).getString(K_BASE, ""); }
