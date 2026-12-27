@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setClipToPadding(false);
+        root.setClipChildren(false);
         root.setPadding(dp(52), dp(36), dp(52), dp(30));   // overscan-safe margins
 
         root.addView(buildTopBar());
@@ -129,6 +130,7 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setClipChildren(false); bar.setClipToPadding(false);
 
         LinearLayout cb = new LinearLayout(this);
         cb.setOrientation(LinearLayout.VERTICAL);
@@ -141,6 +143,7 @@ public class MainActivity extends Activity {
         LinearLayout ctr = new LinearLayout(this);
         ctr.setOrientation(LinearLayout.HORIZONTAL);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
+        ctr.setClipChildren(false); ctr.setClipToPadding(false);
         speedPill = buildPill(); sleepPill = buildPill();
         ctr.addView(speedPill); ctr.addView(sleepPill);
         audioBtn = controlIcon(R.drawable.ic_audio, "audio");
@@ -324,7 +327,9 @@ public class MainActivity extends Activity {
         row.addView(iv, il);
         row.addView(text(label, 10, "#8A94A6", false));
         chip.addView(row);
-        TextView v = text(val, 16, "#ECEFF3", true);
+        TextView v = text(val, 14, "#ECEFF3", true);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chip.addView(v);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         clp.rightMargin = dp(8);
@@ -521,7 +526,6 @@ public class MainActivity extends Activity {
         og.setColor(tint);
         if (dashed) og.setStroke(dp(2), Color.parseColor("#5A6B86"), dp(6), dp(5));
         circ.setBackground(og);
-        circ.setClipToOutline(true);
         ImageView icon = new ImageView(this);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         if (iconDr != null) icon.setImageDrawable(iconDr); else icon.setImageResource(iconRes);
@@ -605,9 +609,9 @@ public class MainActivity extends Activity {
                     wIcon.setImageResource(Weather.iconFor(w.code));
                     wTemp.setText(Math.round(w.tempNow) + "°");
                     wCond.setText(Weather.label(w.code) + " · αίσθηση " + Math.round(w.tempNow) + "°");
-                    wRain.setText(String.format(Locale.US, "%.1f", w.rainMm));
-                    wWind.setText(Math.round(w.windKmh) + " " + w.windDir());
-                    wGust.setText(Math.round(w.gustKmh) + "");
+                    wRain.setText(String.format(Locale.US, "%.1f mm", w.rainMm));
+                    wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());
+                    wGust.setText(Math.round(w.gustKmh) + " χλμ/ώ");
                     forecast.setData(w);
                 });
             } catch (Exception e) {

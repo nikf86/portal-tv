@@ -65,8 +65,10 @@ public class HaClient {
                         body = bo.toString("UTF-8");
                     }
                 } catch (Exception ignore) {}
-                android.util.Log.e("TVL", "http " + code + " hdr=Bearer:" + token.length()
-                        + " loc=" + c.getHeaderField("Location") + " body=" + body);
+                String fp = token.length() >= 12
+                        ? token.substring(0, 6) + ".." + token.substring(token.length() - 6) : "short";
+                android.util.Log.e("TVL", "http " + code + " len=" + token.length()
+                        + " fp=" + fp + " body=" + body);
                 return null;
             }
             StringBuilder sb = new StringBuilder();
