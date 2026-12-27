@@ -64,7 +64,10 @@ public class MainActivity extends Activity {
     private final Locale EL = new Locale("el");
 
     private TextView clockTv, dateTv;
-    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn;
+    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn, filesBtn;
+    private LinearLayout filePill;
+    private FileServer fileServer;
+    private boolean fileServerOn = false;
     private LinearLayout sleepPill, speedPill;
     private TextView sleepPillText;
 
@@ -91,7 +94,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setClipToPadding(false);
         root.setClipChildren(false);
-        root.setPadding(dp(52), dp(36), dp(52), dp(30));   // overscan-safe margins
+        root.setPadding(dp(52), dp(14), dp(52), dp(24));   // overscan-safe sides; tight top so content sits high
 
         root.addView(buildTopBar());
 
@@ -134,7 +137,6 @@ public class MainActivity extends Activity {
 
         LinearLayout cb = new LinearLayout(this);
         cb.setOrientation(LinearLayout.VERTICAL);
-        cb.addView(text("Καλησπέρα", 14, "#8C97A6", false));
         clockTv = text("", 38, "#EDF0F4", true);
         dateTv = text("", 14, "#8C97A6", false);
         cb.addView(clockTv); cb.addView(dateTv);
@@ -144,8 +146,9 @@ public class MainActivity extends Activity {
         ctr.setOrientation(LinearLayout.HORIZONTAL);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
         ctr.setClipChildren(false); ctr.setClipToPadding(false);
-        speedPill = buildPill(); sleepPill = buildPill();
-        ctr.addView(speedPill); ctr.addView(sleepPill);
+        speedPill = buildPill(); sleepPill = buildPill(); filePill = buildPill();
+        ctr.addView(filePill); ctr.addView(speedPill); ctr.addView(sleepPill);
+        ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
         ctr.addView(controlIcon(R.drawable.ic_audio, "audio", "Έξοδος ήχου"));
         ctr.addView(controlIcon(R.drawable.ic_network, "network", "WiFi"));
         ctr.addView(controlIcon(R.drawable.ic_speed, "speed", "Speedtest"));
@@ -200,6 +203,7 @@ public class MainActivity extends Activity {
             case "speed": speedBtn = ib; break;
             case "sleep": sleepBtn = ib; break;
             case "settings": settingsBtn = ib; break;
+            case "files": filesBtn = ib; break;
         }
         return box;
     }
@@ -230,9 +234,35 @@ public class MainActivity extends Activity {
                 }
                 case "speed": runSpeedTest(); break;
                 case "sleep": cycleSleep(); break;
+                case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
         } catch (Exception e) { toast("Can't open " + kind); }
+    }
+
+    // ===== file transfer server (Mac / iPhone -> TV Downloads) =====
+    private void toggleFileServer() {
+        if (fileServerOn) {
+            if (fileServer != null) fileServer.stopServer();
+            fileServer = null; fileServerOn = false;
+            if (filePill != null) filePill.setVisibility(View.GONE);
+            applyState(filesBtn, ST_NEUTRAL);
+            toast("Μεταφορά αρχείων: ανενεργή");
+        } else {
+            fileServer = new FileServer(this);
+            fileServer.start();
+            fileServerOn = true;
+            String url = "http://" + FileServer.localIp() + ":" + FileServer.PORT;
+            if (filePill != null) {
+                filePill.removeAllViews();
+                TextView t = text("\uD83D\uDCC1  " + url, 14, "#EDF0F4", true);
+                t.setSingleLine(true);
+                filePill.addView(t);
+                filePill.setVisibility(View.VISIBLE);
+            }
+            applyState(filesBtn, ST_GREEN);
+            toast("Ανοίξτε στο Safari: " + url);
+        }
     }
 
     // ===== audio output cycle =====
@@ -981,5 +1011,6 @@ public class MainActivity extends Activity {
         super.onDestroy();
         ui.removeCallbacksAndMessages(null);
         net.shutdownNow();
+        if (fileServer != null) fileServer.stopServer();
     }
 }
