@@ -38,6 +38,12 @@ public class HomeOverrideService extends AccessibilityService {
     private boolean maskShown = false;
     private final Runnable hideMaskRun = new Runnable() { public void run() { hideMask(); } };
 
+    private static HomeOverrideService inst;
+    public static void launcherDrawn() {
+        HomeOverrideService s = inst;
+        if (s != null) s.h.post(s.hideMaskRun);
+    }
+
     private java.util.Set<String> launchables;
 
     private static String watchKey(String p) {
@@ -81,6 +87,7 @@ public class HomeOverrideService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
+        inst = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildLaunchables();
         h.removeCallbacks(tick);
@@ -144,7 +151,7 @@ public class HomeOverrideService extends AccessibilityService {
 
         updateOverlayFor(p);
 
-        if (getPackageName().equals(p)) { hideMask(); return; }
+        if (getPackageName().equals(p)) return;
 
         if (!Prefs.homeOverride(this)) return;
         boolean stock = false;
@@ -178,7 +185,7 @@ public class HomeOverrideService extends AccessibilityService {
             wm.addView(maskView, lp);
             maskShown = true;
             h.removeCallbacks(hideMaskRun);
-            h.postDelayed(hideMaskRun, 1500L);
+            h.postDelayed(hideMaskRun, 3000L);
         } catch (Throwable t) {
             maskShown = false;
             maskView = null;
@@ -308,6 +315,7 @@ public class HomeOverrideService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (inst == this) inst = null;
         flushAndClear();
         hideOverlay();
         hideMask();

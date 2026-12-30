@@ -808,6 +808,8 @@ public class MainActivity extends Activity {
         ensureTailscale();
         updateWatchTimes();
         startLoops();
+        final android.view.View decor = getWindow().getDecorView();
+        decor.post(() -> decor.postDelayed(HomeOverrideService::launcherDrawn, 32));
     }
 
     private void updateWatchTimes() {
