@@ -38,12 +38,6 @@ public class HomeOverrideService extends AccessibilityService {
     private boolean maskShown = false;
     private final Runnable hideMaskRun = new Runnable() { public void run() { hideMask(); } };
 
-    private static HomeOverrideService inst;
-    public static void launcherDrawn() {
-        HomeOverrideService s = inst;
-        if (s != null) s.h.post(s.hideMaskRun);
-    }
-
     private java.util.Set<String> launchables;
 
     private static String watchKey(String p) {
@@ -87,7 +81,6 @@ public class HomeOverrideService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
-        inst = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildLaunchables();
         h.removeCallbacks(tick);
@@ -151,7 +144,10 @@ public class HomeOverrideService extends AccessibilityService {
 
         updateOverlayFor(p);
 
-        if (getPackageName().equals(p)) return;
+        if (getPackageName().equals(p)) {
+            if (maskShown) { h.removeCallbacks(hideMaskRun); h.postDelayed(hideMaskRun, 150L); }
+            return;
+        }
 
         if (!Prefs.homeOverride(this)) return;
         boolean stock = false;
@@ -180,7 +176,7 @@ public class HomeOverrideService extends AccessibilityService {
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.TRANSLUCENT);
+                    PixelFormat.OPAQUE);
             lp.gravity = Gravity.TOP | Gravity.START;
             wm.addView(maskView, lp);
             maskShown = true;
@@ -194,24 +190,11 @@ public class HomeOverrideService extends AccessibilityService {
 
     private void hideMask() {
         h.removeCallbacks(hideMaskRun);
-        if (!maskShown) return;
-        maskShown = false;
-        final View v = maskView;
-        maskView = null;
-        if (wm == null || v == null) return;
-        try {
-            v.animate().alpha(0f).setDuration(280).withEndAction(
-                    () -> { try { wm.removeView(v); } catch (Throwable ignored) { } }).start();
-        } catch (Throwable t) {
-            try { wm.removeView(v); } catch (Throwable ignored) { }
-        }
-    }
-
-    private void removeMaskNow() {
-        h.removeCallbacks(hideMaskRun);
+        if (!maskShown) { maskView = null; return; }
         maskShown = false;
         try { if (wm != null && maskView != null) wm.removeView(maskView); } catch (Throwable ignored) { }
         maskView = null;
+        MainActivity.playEnterFade();
     }
 
     private void startSession(String key) {
@@ -324,16 +307,15 @@ public class HomeOverrideService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         flushAndClear();
         hideOverlay();
-        removeMaskNow();
+        hideMask();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        if (inst == this) inst = null;
         flushAndClear();
         hideOverlay();
-        removeMaskNow();
+        hideMask();
         super.onDestroy();
     }
 }
