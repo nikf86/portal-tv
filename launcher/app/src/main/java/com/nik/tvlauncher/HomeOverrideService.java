@@ -55,6 +55,7 @@ public class HomeOverrideService extends AccessibilityService {
     private TextView clockTv;
     private boolean timerShowing = false;
     private long watchStart = 0L;
+    private String watchPkg = null;   // which watch app the running clock belongs to
     private final Handler h = new Handler(Looper.getMainLooper());
 
     private final Runnable tick = new Runnable() {
@@ -81,8 +82,25 @@ public class HomeOverrideService extends AccessibilityService {
         String p = pkg.toString();
 
         // ---- job 2: watch stopwatch ----
-        if (Prefs.watchTimer(this) && contains(WATCH_APPS, p)) showTimer();
-        else hideTimer();
+        // The clock belongs to the whole app session: it starts when you ENTER Disney+/YouTube
+        // and keeps running across browse<->video navigation. It only resets when you leave to
+        // a different app. Transient/system windows (volume bar, system UI, IME, our own overlay)
+        // are ignored so playback doesn't hide or reset it.
+        if (Prefs.watchTimer(this)) {
+            if (contains(WATCH_APPS, p)) {
+                if (watchPkg == null || !watchPkg.equals(p)) {   // fresh session for this app
+                    watchPkg = p;
+                    watchStart = SystemClock.elapsedRealtime();
+                }
+                showTimer();                                     // ensure overlay; does not reset
+            } else if (!isTransient(p)) {
+                watchPkg = null;
+                hideTimer();
+            }
+        } else {
+            watchPkg = null;
+            hideTimer();
+        }
 
         // ---- job 1: home override ----
         if (!Prefs.homeOverride(this)) return;
@@ -130,7 +148,7 @@ public class HomeOverrideService extends AccessibilityService {
 
             wm.addView(overlay, lp);
             timerShowing = true;
-            watchStart = SystemClock.elapsedRealtime();
+            // watchStart is owned by the session logic in onAccessibilityEvent, not reset here.
             h.removeCallbacks(tick);
             h.post(tick);
         } catch (Throwable t) {
@@ -166,6 +184,14 @@ public class HomeOverrideService extends AccessibilityService {
     private static boolean contains(String[] arr, String p) {
         for (String s : arr) if (s.equals(p)) return true;
         return false;
+    }
+
+    /** Windows that pop up over a watch app during playback and must NOT hide/reset the clock. */
+    private boolean isTransient(String p) {
+        return p.equals(getPackageName())
+                || p.equals("com.android.systemui")
+                || p.equals("android")
+                || p.contains("inputmethod");
     }
 
     private void launchSelf() {
