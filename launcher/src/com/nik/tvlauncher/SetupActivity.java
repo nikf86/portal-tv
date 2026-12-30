@@ -158,22 +158,40 @@ public class SetupActivity extends Activity {
         });
         root.addView(resetWatch);
 
-        Button accBtn = new Button(this);
-        accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");
+        // ---- accessibility service: status + self-managed toggle ----
+        final TextView accStatus = hint("", d);
+        root.addView(accStatus);
+
+        final Button accBtn = new Button(this);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        alp.topMargin = (int) (10 * d);
+        alp.topMargin = (int) (8 * d);
         accBtn.setLayoutParams(alp);
+
+        final Runnable refreshAcc = () -> {
+            boolean on = Accessibility.isEnabled(this);
+            boolean canSelf = Accessibility.hasWriteSecure(this);
+            accStatus.setText("Υπηρεσία προσβασιμότητας: " + (on ? "Ενεργή" : "Ανενεργή")
+                    + (canSelf ? "  ·  αυτόματη διαχείριση ✓" : "  ·  χειροκίνητη"));
+            accBtn.setText(on ? "Απενεργοποίηση υπηρεσίας" : "Ενεργοποίηση υπηρεσίας");
+        };
+        refreshAcc.run();
+
         accBtn.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            } catch (Exception e1) {
-                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
-                Toast.makeText(this, "Settings → Accessibility → My Launcher",
-                        Toast.LENGTH_LONG).show();
+            boolean on = Accessibility.isEnabled(this);
+            boolean done = on ? Accessibility.disable(this) : Accessibility.enable(this);
+            if (!done) {
+                // No WRITE_SECURE_SETTINGS — fall back to the system screen for a manual toggle.
+                try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                catch (Exception e1) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {} }
+                Toast.makeText(this, "Ενεργοποίησε/απενεργοποίησε χειροκίνητα: My Launcher", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, on ? "Απενεργοποιήθηκε" : "Ενεργοποιήθηκε", Toast.LENGTH_SHORT).show();
             }
+            refreshAcc.run();
         });
         root.addView(accBtn);
+        root.addView(hint("Για αυτόματη ενεργοποίηση μετά από κάθε εγκατάσταση, δώσε μία φορά: adb shell pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS", d));
 
         Button defBtn = new Button(this);
         defBtn.setText("Ορισμός ως προεπιλεγμένος launcher");

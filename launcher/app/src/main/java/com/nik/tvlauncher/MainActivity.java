@@ -858,6 +858,7 @@ public class MainActivity extends Activity {
         super.onResume();
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
+        Accessibility.ensureIfNeeded(this);   // re-enable our a11y service after reinstalls (if permitted)
         ensureTailscale();  // nudge the VPN up so HA is reachable while the launcher is active
         updateWatchTimes();
         startLoops();       // immediate refresh + (re)start periodic updates
