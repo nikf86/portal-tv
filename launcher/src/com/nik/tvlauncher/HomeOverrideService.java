@@ -82,6 +82,8 @@ public class HomeOverrideService extends AccessibilityService {
         buildLaunchables();
         h.removeCallbacks(tick);
         h.post(tick);
+        if (SystemClock.uptimeMillis() < 60000L)
+            h.postDelayed(new Runnable() { public void run() { launchSelf(); } }, 2500L);
     }
 
     private void buildLaunchables() {
