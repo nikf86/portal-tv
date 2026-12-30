@@ -163,6 +163,7 @@ public class MainActivity extends Activity {
         ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
         ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
+        ctr.addView(controlIcon(R.drawable.ic_chart, "graphs", "Γραφήματα"));
         bar.addView(ctr);
         return bar;
     }
@@ -245,6 +246,7 @@ public class MainActivity extends Activity {
                     break;
                 }
                 case "speed": runSpeedTest(); break;
+                case "graphs": startActivity(new Intent(this, GraphsActivity.class)); break;
                 case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }

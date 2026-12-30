@@ -11,6 +11,7 @@ public class Prefs {
     public static final String K_BASE = "ha_base";
     public static final String K_TOKEN = "ha_token";
     public static final String K_ROOMS = "ha_rooms";
+    public static final String K_DASH = "ha_dashboard";
     public static final String K_HIDDEN = "hidden_apps";
     public static final String K_SHOWN = "shown_apps";
 
@@ -90,6 +91,23 @@ public class Prefs {
         get(c).edit().remove(watchKeyFor("disney")).remove(watchKeyFor("youtube")).apply();
     }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
+
+    // URL path of the Home Assistant dashboard to open from the launcher's graphs button.
+    // Just the path segment (e.g. "chania-router"), not the full URL. Empty -> HA default dashboard.
+    public static final String DEFAULT_DASH = "chania-router";
+    public static String dash(Context c) {
+        String s = get(c).getString(K_DASH, DEFAULT_DASH);
+        return s == null ? "" : s.trim();
+    }
+    // Full dashboard URL, built from the HA base + dashboard path. Empty base -> "".
+    public static String dashUrl(Context c) {
+        String b = base(c).trim();
+        if (b.isEmpty()) return "";
+        if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        String d = dash(c);
+        while (d.startsWith("/")) d = d.substring(1);
+        return d.isEmpty() ? b : (b + "/" + d);
+    }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);
         return (s == null || s.trim().isEmpty()) ? DEFAULT_ROOMS : s;

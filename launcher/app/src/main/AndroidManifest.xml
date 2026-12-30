@@ -56,6 +56,12 @@
             android:exported="false"
             android:theme="@style/AppTheme" />
 
+        <activity
+            android:name=".GraphsActivity"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:theme="@style/AppTheme" />
+
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"

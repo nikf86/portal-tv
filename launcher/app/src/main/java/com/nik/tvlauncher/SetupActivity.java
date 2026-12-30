@@ -101,6 +101,14 @@ public class SetupActivity extends Activity {
         rooms.setText(Prefs.roomsRaw(this));
         root.addView(rooms);
 
+        root.addView(title("Dashboard για το κουμπί γραφημάτων (διαδρομή URL)", 15, false, d));
+        final EditText dash = field(d);
+        dash.setHint("chania-router");
+        dash.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        dash.setText(Prefs.dash(this));
+        root.addView(dash);
+        root.addView(hint("Μόνο η διαδρομή μετά το :8123/ (π.χ. chania-router). Κενό = προεπιλεγμένο dashboard.", d));
+
         root.addView(title("Launcher", 15, false, d));
 
         final CheckBox lite = new CheckBox(this);
@@ -221,6 +229,7 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_BASE, base.getText().toString().trim());
                 e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
+                e.putString(Prefs.K_DASH, dash.getText().toString().trim());
                 e.putBoolean(Prefs.K_LITE, lite.isChecked());
                 e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
                 e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());
