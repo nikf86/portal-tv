@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
 
     private ImageView wIcon;
     private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
+    private RainStrip rainStrip;
     private LinearLayout roomsGrid, quickGrid, appRow;
 
     private final List<AppItem> apps = new ArrayList<>();
@@ -350,6 +351,20 @@ public class MainActivity extends Activity {
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
         c.addView(stats);
+
+        // minimal 8-hour rainfall outlook, filling the empty space below the stats
+        TextView rainHdr = text("Ένταση βροχής (mm) · επόμενες 8 ώρες", 11, "#7C8798", false);
+        LinearLayout.LayoutParams rhlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rhlp.topMargin = dp(16);
+        rainHdr.setLayoutParams(rhlp);
+        c.addView(rainHdr);
+        rainStrip = new RainStrip(this);
+        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rslp.topMargin = dp(4);
+        rainStrip.setLayoutParams(rslp);
+        c.addView(rainStrip);
         return c;
     }
 
@@ -751,6 +766,7 @@ public class MainActivity extends Activity {
                     wRain.setText(String.format(Locale.US, "%.1f mm", w.rainMm));
                     wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());
                     wGust.setText(Math.round(w.gustKmh) + " χλμ/ώ");
+                    if (rainStrip != null) rainStrip.setData(w);
                 });
             } catch (Exception e) {
                 ui.post(() -> wCond.setText("Μη διαθέσιμο"));
