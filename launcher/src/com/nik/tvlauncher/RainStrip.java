@@ -74,7 +74,7 @@ public class RainStrip extends View {
         float topY = topPad;
 
         if (!hasData) {
-            cv.drawText("Βροχή 8ω — φόρτωση…", 0, h / 2f + 4 * d, msg);
+            cv.drawText("Βροχή — φόρτωση…", 0, h / 2f + 4 * d, msg);
             return;
         }
 
@@ -97,7 +97,7 @@ public class RainStrip extends View {
                 else p = dot;
                 cv.drawCircle(cx, cy, rDot, p);
             }
-            if (i % 2 == 0 && hr[i] != null && !hr[i].isEmpty())
+            if (i % 3 == 0 && hr[i] != null && !hr[i].isEmpty())
                 cv.drawText(hr[i], cx, h - 3 * d, lab);
         }
     }

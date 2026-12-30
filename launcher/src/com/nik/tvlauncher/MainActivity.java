@@ -123,13 +123,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         wlp.topMargin = dp(10);
         watchTv.setLayoutParams(wlp);
-        watchTv.setFocusable(true);
-        watchTv.setOnLongClickListener(v -> {
-            Prefs.watchReset(this);
-            updateWatchTimes();
-            toast("Ο χρόνος παρακολούθησης μηδενίστηκε");
-            return true;
-        });
+        watchTv.setFocusable(false);
+        watchTv.setFocusableInTouchMode(false);
         root.addView(watchTv);
 
         setContentView(root);
@@ -352,7 +347,7 @@ public class MainActivity extends Activity {
 
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
-        right.addView(text("Βροχή · 8ω (mm)", 11, "#7C8798", false));
+        right.addView(text("Βροχή", 11, "#7C8798", false));
         rainStrip = new RainStrip(this);
         LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -9,7 +9,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class Weather {
-    public static final int NH = 8;
+    public static final int NH = 12;
 
     public double tempNow, hi, lo, windKmh, gustKmh, rainMm;
     public int code, precipProb, windDeg;
