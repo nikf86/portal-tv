@@ -99,17 +99,22 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         mlp.topMargin = dp(18);
         main.setLayoutParams(mlp);
-        main.addView(buildWeather(), col(1.3f));
-        main.addView(buildRoomsCol(), col(1.2f));
-        root.addView(main);
 
+        // Left column = weather card (fills) + rain band (fixed, same width as the weather card).
+        LinearLayout leftCol = new LinearLayout(this);
+        leftCol.setOrientation(LinearLayout.VERTICAL);
+        leftCol.addView(buildWeather(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         View rainBand = buildRainBand();
         LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rblp.topMargin = dp(12);
-        rblp.leftMargin = dp(8); rblp.rightMargin = dp(8);
         rainBand.setLayoutParams(rblp);
-        root.addView(rainBand);
+        leftCol.addView(rainBand);
+
+        main.addView(leftCol, col(1.3f));
+        main.addView(buildRoomsCol(), col(1.2f));   // rooms stretch to match left column height
+        root.addView(main);
 
         root.addView(sectionLabel("Εφαρμογές", dp(16)));
         root.addView(buildAppRail());
