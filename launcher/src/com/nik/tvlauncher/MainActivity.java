@@ -100,20 +100,18 @@ public class MainActivity extends Activity {
         mlp.topMargin = dp(18);
         main.setLayoutParams(mlp);
 
-        // Left column = weather card (fills) + rain band (fixed, same width as the weather card).
+        // Left column = compact weather card (with the rain graph on its right), then empty
+        // reserved space below for future widgets.
         LinearLayout leftCol = new LinearLayout(this);
         leftCol.setOrientation(LinearLayout.VERTICAL);
         leftCol.addView(buildWeather(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View reserved = new View(this);           // intentionally empty — room for more cards later
+        leftCol.addView(reserved, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        View rainBand = buildRainBand();
-        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rblp.topMargin = dp(12);
-        rainBand.setLayoutParams(rblp);
-        leftCol.addView(rainBand);
 
         main.addView(leftCol, col(1.3f));
-        main.addView(buildRoomsCol(), col(1.2f));   // rooms stretch to match left column height
+        main.addView(buildRoomsCol(), col(1.2f));   // rooms stretch to the full row height
         root.addView(main);
 
         root.addView(sectionLabel("Εφαρμογές", dp(16)));
@@ -329,24 +327,29 @@ public class MainActivity extends Activity {
 
     private View buildWeather() {
         LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
         c.setBackgroundResource(R.drawable.glass_card);
-        c.setPadding(dp(20), dp(18), dp(20), dp(16));
+        c.setPadding(dp(20), dp(16), dp(20), dp(16));
+
+        // left: weather info
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout wtop = new LinearLayout(this);
         wtop.setOrientation(LinearLayout.HORIZONTAL);
         wtop.setGravity(Gravity.CENTER_VERTICAL);
         wIcon = new ImageView(this);
         wIcon.setImageResource(R.drawable.ic_w_cloud);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(52), dp(52));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(50), dp(50));
         il.rightMargin = dp(12);
         wtop.addView(wIcon, il);
         LinearLayout wt = new LinearLayout(this); wt.setOrientation(LinearLayout.VERTICAL);
-        wt.addView(wTemp = text("–°", 38, "#EDF0F4", true));
-        wt.addView(wCond = text("Φόρτωση…", 15, "#AEB8C6", false));
-        wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 12, "#7C8798", false));
+        wt.addView(wTemp = text("–°", 36, "#EDF0F4", true));
+        wt.addView(wCond = text("Φόρτωση…", 14, "#AEB8C6", false));
+        wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 11, "#7C8798", false));
         wtop.addView(wt);
-        c.addView(wtop);
+        left.addView(wtop);
 
         LinearLayout stats = new LinearLayout(this);
         stats.setOrientation(LinearLayout.HORIZONTAL);
@@ -357,31 +360,24 @@ public class MainActivity extends Activity {
         wRain = statChip(stats, R.drawable.ic_droplet, "Βροχή", "–");
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
-        c.addView(stats);
-        return c;
-    }
+        left.addView(stats);
+        c.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f));
 
-    private View buildRainBand() {
-        LinearLayout band = new LinearLayout(this);
-        band.setOrientation(LinearLayout.HORIZONTAL);
-        band.setGravity(Gravity.CENTER_VERTICAL);
-        band.setBackgroundResource(R.drawable.glass_card);
-        band.setPadding(dp(18), dp(10), dp(18), dp(10));
-
-        LinearLayout lbl = new LinearLayout(this);
-        lbl.setOrientation(LinearLayout.VERTICAL);
-        lbl.addView(text("Βροχή", 13, "#EDF0F4", true));
-        lbl.addView(text("8 ώρες (mm)", 11, "#7C8798", false));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(120),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        band.addView(lbl, llp);
-
+        // right: rain dot graph (title on top, dot columns below)
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.addView(text("Βροχή · 8ω (mm)", 11, "#7C8798", false));
         rainStrip = new RainStrip(this);
-        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rslp.topMargin = dp(4);
         rainStrip.setLayoutParams(rslp);
-        band.addView(rainStrip);
-        return band;
+        right.addView(rainStrip);
+        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rightLp.leftMargin = dp(16);
+        c.addView(right, rightLp);
+        return c;
     }
 
     private TextView statChip(LinearLayout parent, int icon, String label, String val) {
