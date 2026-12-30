@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private ImageView wIcon;
     private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
     private RainStrip rainStrip;
-    private LinearLayout roomsGrid, quickGrid, appRow;
+    private LinearLayout roomsGrid, appRow;
 
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> shownSet = new HashSet<>();
@@ -516,66 +516,6 @@ public class MainActivity extends Activity {
         iv.setPadding(pad, pad, pad, pad);
         iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
         return iv;
-    }
-
-    private View buildQuickCol() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.addView(sectionLabel("Γρήγορα", 0));
-        quickGrid = new LinearLayout(this);
-        quickGrid.setOrientation(LinearLayout.VERTICAL);
-        c.addView(quickGrid, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        buildQuickTiles();
-        return c;
-    }
-
-    private void buildQuickTiles() {
-        quickGrid.removeAllViews();
-        List<String[]> items = Prefs.quick(this);
-        int[] tints = {C_GREEN, Color.parseColor("#F2A65C"),
-                Color.parseColor("#7FB2E6"), Color.parseColor("#B9C2CF")};
-        for (int i = 0; i < items.size(); i++) {
-            final String[] q = items.get(i);
-            LinearLayout t = new LinearLayout(this);
-            t.setOrientation(LinearLayout.HORIZONTAL);
-            t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setBackgroundResource(R.drawable.app_tile_bg);
-            t.setPadding(dp(14), dp(10), dp(14), dp(10));
-            t.setFocusable(true); t.setClickable(true);
-            t.addView(circleBadge(dp(40), tints[i % tints.length], quickIcon(q[1])));
-            LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams txlp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            txlp.leftMargin = dp(12);
-            tx.addView(text(q[0], 13, "#ECEFF3", true));
-            tx.addView(text("tap", 10, "#939DAC", false));
-            t.addView(tx, txlp);
-            t.setOnClickListener(v -> doQuick(q));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-            lp.bottomMargin = (i < items.size() - 1) ? dp(8) : 0;
-            quickGrid.addView(t, lp);
-        }
-    }
-
-    private int quickIcon(String key) {
-        if ("bulb".equals(key)) return R.drawable.ic_bulb;
-        if ("heat".equals(key)) return R.drawable.ic_heat;
-        if ("scene".equals(key)) return R.drawable.ic_scene;
-        if ("power".equals(key)) return R.drawable.ic_power;
-        return R.drawable.ic_bulb;
-    }
-
-    private void doQuick(final String[] q) {
-        if (!Prefs.configured(this)) { startActivity(new Intent(this, SetupActivity.class)); return; }
-        final String base = Prefs.base(this), token = Prefs.token(this);
-        final String[] ds = q[2].split("\\.", 2);
-        if (ds.length < 2) { toast("Λάθος ρύθμιση"); return; }
-        net.execute(() -> {
-            final boolean ok = HaClient.callService(base, token, ds[0], ds[1], q[3]);
-            ui.post(() -> toast(ok ? q[0] + " ✓" : q[0] + " ✗"));
-        });
     }
 
     private View buildAppRail() {

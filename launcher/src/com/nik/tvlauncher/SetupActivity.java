@@ -101,14 +101,6 @@ public class SetupActivity extends Activity {
         rooms.setText(Prefs.roomsRaw(this));
         root.addView(rooms);
 
-        root.addView(title("Γρήγορα  (Label|bulb/heat/scene/power|domain.service|entity)", 15, false, d));
-        final EditText quick = field(d);
-        quick.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        quick.setMinLines(4);
-        quick.setGravity(Gravity.TOP | Gravity.START);
-        quick.setText(Prefs.quickRaw(this));
-        root.addView(quick);
-
         root.addView(title("Launcher", 15, false, d));
 
         final CheckBox lite = new CheckBox(this);
@@ -229,7 +221,6 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_BASE, base.getText().toString().trim());
                 e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
-                e.putString(Prefs.K_QUICK, quick.getText().toString());
                 e.putBoolean(Prefs.K_LITE, lite.isChecked());
                 e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
                 e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());

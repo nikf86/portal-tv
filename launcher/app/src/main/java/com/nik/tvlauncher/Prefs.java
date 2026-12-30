@@ -32,14 +32,6 @@ public class Prefs {
     public static void saveOrder(Context c, java.util.List<String> order) {
         get(c).edit().putString(K_ORDER, android.text.TextUtils.join("\n", order)).apply();
     }
-    public static final String K_QUICK = "quick_controls";
-
-    public static final String DEFAULT_QUICK =
-        "Φώτα σαλονιού|bulb|homeassistant.toggle|light.living_room\n" +
-        "Θέρμανση|heat|homeassistant.toggle|climate.main\n" +
-        "Σκηνή ταινίας|scene|scene.turn_on|scene.movie\n" +
-        "Όλα κλειστά|power|homeassistant.turn_off|all";
-
     public static final String DEFAULT_ROOMS =
         "Room 1=sensor.room1_temperature,sensor.room1_humidity\n" +
         "Room 2=sensor.room2_temperature,sensor.room2_humidity\n" +
@@ -50,20 +42,6 @@ public class Prefs {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
-    public static String quickRaw(Context c) { return get(c).getString(K_QUICK, DEFAULT_QUICK); }
-
-    public static List<String[]> quick(Context c) {
-        List<String[]> out = new ArrayList<>();
-        for (String raw : quickRaw(c).split("\\n")) {
-            String line = raw.trim();
-            if (line.isEmpty()) continue;
-            String[] p = line.split("\\|");
-            if (p.length < 4) continue;
-            out.add(new String[]{p[0].trim(), p[1].trim(), p[2].trim(), p[3].trim()});
-            if (out.size() >= 4) break;
-        }
-        return out;
-    }
 
     public static final String DEFAULT_BASE = "";
     public static String base(Context c)  {
