@@ -104,6 +104,10 @@ public class Prefs {
     public static long watchToday(Context c, String app) {
         return get(c).getLong(watchKeyFor(app), 0L);
     }
+    /** Manual reset: zero today's watch totals for both apps. */
+    public static void watchReset(Context c) {
+        get(c).edit().remove(watchKeyFor("disney")).remove(watchKeyFor("youtube")).apply();
+    }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

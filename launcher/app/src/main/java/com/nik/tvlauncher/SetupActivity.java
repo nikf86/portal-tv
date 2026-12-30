@@ -144,6 +144,18 @@ public class SetupActivity extends Activity {
         root.addView(watchTimer);
         root.addView(hint("Αθροίζει τον ημερήσιο χρόνο σε Disney+ και YouTube και τον δείχνει στο launcher (μηδενίζεται κάθε μέρα). Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
 
+        Button resetWatch = new Button(this);
+        resetWatch.setText("Μηδενισμός χρόνου παρακολούθησης");
+        LinearLayout.LayoutParams rwlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rwlp.topMargin = (int) (10 * d);
+        resetWatch.setLayoutParams(rwlp);
+        resetWatch.setOnClickListener(v -> {
+            Prefs.watchReset(this);
+            Toast.makeText(this, "Ο χρόνος παρακολούθησης μηδενίστηκε", Toast.LENGTH_SHORT).show();
+        });
+        root.addView(resetWatch);
+
         Button accBtn = new Button(this);
         accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(

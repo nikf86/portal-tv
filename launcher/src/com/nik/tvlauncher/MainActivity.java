@@ -111,6 +111,13 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         wlp.topMargin = dp(10);
         watchTv.setLayoutParams(wlp);
+        watchTv.setFocusable(true);
+        watchTv.setOnLongClickListener(v -> {   // long-press to reset today's totals
+            Prefs.watchReset(this);
+            updateWatchTimes();
+            toast("Ο χρόνος παρακολούθησης μηδενίστηκε");
+            return true;
+        });
         root.addView(watchTv);
 
         setContentView(root);
