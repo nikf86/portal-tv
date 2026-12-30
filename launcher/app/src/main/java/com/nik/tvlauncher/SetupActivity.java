@@ -132,6 +132,18 @@ public class SetupActivity extends Activity {
         root.addView(homeOv);
         root.addView(hint("Χρειάζεται ενεργοποίηση της υπηρεσίας στις Ρυθμίσεις → Προσβασιμότητα → My Launcher. Δεν απενεργοποιεί το εργοστασιακό launcher.", d));
 
+        final CheckBox watchTimer = new CheckBox(this);
+        watchTimer.setText("Χρονόμετρο παρακολούθησης (Disney+/YouTube)");
+        watchTimer.setTextColor(Color.parseColor("#C8D1DE"));
+        watchTimer.setTextSize(14);
+        watchTimer.setChecked(Prefs.watchTimer(this));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = (int) (6 * d);
+        watchTimer.setLayoutParams(wlp);
+        root.addView(watchTimer);
+        root.addView(hint("Εμφανίζει χρόνο που μετράει προς τα πάνω, κάτω δεξιά, όσο παίζει Disney+ ή YouTube. Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
+
         Button accBtn = new Button(this);
         accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
@@ -182,6 +194,7 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_QUICK, quick.getText().toString());
                 e.putBoolean(Prefs.K_LITE, lite.isChecked());
                 e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
+                e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();

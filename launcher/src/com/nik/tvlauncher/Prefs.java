@@ -82,6 +82,11 @@ public class Prefs {
     public static final String K_HOME_OVERRIDE = "home_override";
     public static boolean homeOverride(Context c) { return get(c).getBoolean(K_HOME_OVERRIDE, false); }
     public static void setHomeOverride(Context c, boolean v) { get(c).edit().putBoolean(K_HOME_OVERRIDE, v).apply(); }
+
+    // Watch stopwatch: count-up elapsed-time overlay while Disney+/YouTube is in the foreground.
+    public static final String K_WATCH_TIMER = "watch_timer";
+    public static boolean watchTimer(Context c) { return get(c).getBoolean(K_WATCH_TIMER, true); }
+    public static void setWatchTimer(Context c, boolean v) { get(c).edit().putBoolean(K_WATCH_TIMER, v).apply(); }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

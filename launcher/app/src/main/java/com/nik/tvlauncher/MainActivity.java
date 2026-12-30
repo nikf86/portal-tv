@@ -1,8 +1,6 @@
 package com.nik.tvlauncher;
 
 import android.app.Activity;
-import android.app.admin.DevicePolicyManager;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -13,7 +11,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -64,12 +61,11 @@ public class MainActivity extends Activity {
     private final Locale EL = new Locale("el");
 
     private TextView clockTv, dateTv;
-    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn, filesBtn;
+    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, settingsBtn, filesBtn;
     private LinearLayout filePill;
     private FileServer fileServer;
     private boolean fileServerOn = false;
-    private LinearLayout sleepPill, speedPill;
-    private TextView sleepPillText;
+    private LinearLayout speedPill;
 
     private ImageView wIcon;
     private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
@@ -79,7 +75,6 @@ public class MainActivity extends Activity {
     private Set<String> shownSet = new HashSet<>();
     private String movingPkg = null;   // non-null while the user is moving an app tile
 
-    private int sleepMin = 0; private long sleepEndElapsed = 0; private boolean sleepRunning = false;
     private boolean speedRunning = false;
 
     private int dp(float v) { return Math.round(v * density); }
@@ -141,12 +136,11 @@ public class MainActivity extends Activity {
         ctr.setOrientation(LinearLayout.HORIZONTAL);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
         ctr.setClipChildren(false); ctr.setClipToPadding(false);
-        speedPill = buildPill(); sleepPill = buildPill(); filePill = buildPill();
-        ctr.addView(filePill); ctr.addView(speedPill); ctr.addView(sleepPill);
+        speedPill = buildPill(); filePill = buildPill();
+        ctr.addView(filePill); ctr.addView(speedPill);
         ctr.addView(controlIcon(R.drawable.ic_audio, "audio", "Έξοδος ήχου"));
         ctr.addView(controlIcon(R.drawable.ic_network, "network", "WiFi"));
         ctr.addView(controlIcon(R.drawable.ic_speed, "speed", "Speedtest"));
-        ctr.addView(controlIcon(R.drawable.ic_child, "sleep", "Παιδικό χρονόμετρο"));
         ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
         ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
@@ -202,7 +196,6 @@ public class MainActivity extends Activity {
             case "network": netBtn = ib; break;
             case "tailscale": tsBtn = ib; break;
             case "speed": speedBtn = ib; break;
-            case "sleep": sleepBtn = ib; break;
             case "settings": settingsBtn = ib; break;
             case "files": filesBtn = ib; break;
         }
@@ -234,7 +227,6 @@ public class MainActivity extends Activity {
                     break;
                 }
                 case "speed": runSpeedTest(); break;
-                case "sleep": cycleSleep(); break;
                 case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
@@ -881,52 +873,6 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(weatherLoop);
     }
 
-    // ===== sleep timer =====
-    private void cycleSleep() {
-        int next = (sleepMin == 0) ? 15 : (sleepMin == 15) ? 30 : 0;
-        if (next == 0) cancelSleep(); else startSleep(next);
-    }
-    private void startSleep(int min) {
-        sleepMin = min; sleepEndElapsed = SystemClock.elapsedRealtime() + min * 60000L; sleepRunning = true;
-        showPill(sleepPill, R.drawable.ic_child, "");
-        sleepPillText = (TextView) ((LinearLayout) sleepPill).getChildAt(1);
-        sleepBtn.setColorFilter(C_GREEN);
-        ui.removeCallbacks(sleepTick); ui.post(sleepTick);
-        toast("Ύπνος σε " + min + "′");
-    }
-    private void cancelSleep() {
-        sleepRunning = false; sleepMin = 0; ui.removeCallbacks(sleepTick);
-        sleepPill.setVisibility(View.GONE); sleepBtn.setColorFilter(C_NEUTRAL);
-        toast("Χρονοδιακόπτης ύπνου: ανενεργός");
-    }
-    private final Runnable sleepTick = new Runnable() {
-        public void run() {
-            if (!sleepRunning) return;
-            long rem = sleepEndElapsed - SystemClock.elapsedRealtime();
-            if (rem <= 0) { fireSleep(); return; }
-            long s = rem / 1000;
-            sleepPillText.setText(String.format(Locale.US, "%d:%02d", s / 60, s % 60));
-            ui.postDelayed(this, 1000);
-        }
-    };
-    private void fireSleep() {
-        sleepRunning = false; sleepPill.setVisibility(View.GONE); sleepBtn.setColorFilter(C_NEUTRAL);
-        try {
-            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 900);
-            ui.postDelayed(() -> { try { tg.release(); } catch (Exception e) {} }, 1500);
-        } catch (Exception e) {}
-        ui.postDelayed(this::doSleep, 1400);
-    }
-    private void doSleep() {
-        try {
-            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-            ComponentName cn = new ComponentName(this, SleepAdmin.class);
-            if (dpm != null && dpm.isAdminActive(cn)) dpm.lockNow();
-            else toast("Ενεργοποιήστε το Sleep admin");
-        } catch (Exception e) { toast("Sleep error"); }
-    }
-
     // ===== speed test =====
     private void runSpeedTest() {
         if (speedRunning) return;
@@ -958,15 +904,6 @@ public class MainActivity extends Activity {
         speedPill.addView(text(val, 16, "#ECEFF3", true));
     }
     private String fmtMbps(double v) { return v >= 100 ? Math.round(v) + "" : String.format(Locale.US, "%.1f", v); }
-
-    private void showPill(LinearLayout pill, int icon, String val) {
-        pill.removeAllViews();
-        ImageView iv = new ImageView(this); iv.setImageResource(icon); iv.setColorFilter(C_NEUTRAL);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(20), dp(20)); il.rightMargin = dp(8);
-        pill.addView(iv, il);
-        pill.addView(text(val, 16, "#EDF0F4", true));
-        pill.setVisibility(View.VISIBLE);
-    }
 
     // ===== apps =====
     // Comprehensive: every installed app that has a launch intent (TV + phone apps).
