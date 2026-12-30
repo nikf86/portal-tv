@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -146,6 +147,25 @@ public class HomeOverrideService extends AccessibilityService {
         boolean stock = false;
         for (String s : STOCK) if (s.equals(p)) { stock = true; break; }
         if (!stock) return;
+        doRedirect();
+    }
+
+    @Override
+    protected boolean onKeyEvent(KeyEvent event) {
+        if (event == null || !Prefs.homeOverride(this)) return false;
+        if (event.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            boolean longPress = (event.getEventTime() - event.getDownTime()) >= 500L;
+            if (!longPress) {
+                try { performGlobalAction(GLOBAL_ACTION_HOME); } catch (Throwable ignored) { }
+                h.postDelayed(new Runnable() { public void run() { doRedirect(); } }, 100L);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void doRedirect() {
         long now = SystemClock.uptimeMillis();
         if (now - lastRedirect < 1200L) return;
         lastRedirect = now;
