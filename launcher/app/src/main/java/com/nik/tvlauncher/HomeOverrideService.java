@@ -34,10 +34,6 @@ public class HomeOverrideService extends AccessibilityService {
     private TextView overlayTv;
     private boolean overlayShown = false;
 
-    private View maskView;
-    private boolean maskShown = false;
-    private final Runnable hideMaskRun = new Runnable() { public void run() { hideMask(); } };
-
     private java.util.Set<String> launchables;
 
     private static String watchKey(String p) {
@@ -144,10 +140,7 @@ public class HomeOverrideService extends AccessibilityService {
 
         updateOverlayFor(p);
 
-        if (getPackageName().equals(p)) {
-            if (maskShown) { h.removeCallbacks(hideMaskRun); h.postDelayed(hideMaskRun, 150L); }
-            return;
-        }
+        if (getPackageName().equals(p)) return;
 
         if (!Prefs.homeOverride(this)) return;
         boolean stock = false;
@@ -156,45 +149,7 @@ public class HomeOverrideService extends AccessibilityService {
         long now = SystemClock.uptimeMillis();
         if (now - lastRedirect < 1200L) return;
         lastRedirect = now;
-        showMask();
         launchSelf();
-    }
-
-    private void showMask() {
-        if (maskShown || wm == null) return;
-        try {
-            maskView = new View(this);
-            maskView.setBackgroundResource(R.drawable.wallpaper);
-            int type = (Build.VERSION.SDK_INT >= 22)
-                    ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                    : WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    type,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.OPAQUE);
-            lp.gravity = Gravity.TOP | Gravity.START;
-            wm.addView(maskView, lp);
-            maskShown = true;
-            h.removeCallbacks(hideMaskRun);
-            h.postDelayed(hideMaskRun, 3000L);
-        } catch (Throwable t) {
-            maskShown = false;
-            maskView = null;
-        }
-    }
-
-    private void hideMask() {
-        h.removeCallbacks(hideMaskRun);
-        if (!maskShown) { maskView = null; return; }
-        maskShown = false;
-        try { if (wm != null && maskView != null) wm.removeView(maskView); } catch (Throwable ignored) { }
-        maskView = null;
-        MainActivity.playEnterFade();
     }
 
     private void startSession(String key) {
@@ -292,8 +247,7 @@ public class HomeOverrideService extends AccessibilityService {
             Intent i = new Intent(this, MainActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                    | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(i);
         } catch (Throwable ignored) {
         }
@@ -307,7 +261,6 @@ public class HomeOverrideService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         flushAndClear();
         hideOverlay();
-        hideMask();
         return super.onUnbind(intent);
     }
 
@@ -315,7 +268,6 @@ public class HomeOverrideService extends AccessibilityService {
     public void onDestroy() {
         flushAndClear();
         hideOverlay();
-        hideMask();
         super.onDestroy();
     }
 }

@@ -72,19 +72,6 @@ public class MainActivity extends Activity {
     private RainStrip rainStrip;
     private LinearLayout roomsGrid, appRow;
 
-    private View rootView;
-    private static MainActivity current;
-
-    public static void playEnterFade() {
-        final MainActivity a = current;
-        if (a == null || a.rootView == null) return;
-        a.rootView.post(() -> {
-            if (a.rootView == null) return;
-            a.rootView.setAlpha(0f);
-            a.rootView.animate().alpha(1f).setDuration(320).start();
-        });
-    }
-
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> shownSet = new HashSet<>();
     private String movingPkg = null;
@@ -139,7 +126,6 @@ public class MainActivity extends Activity {
         watchTv.setFocusableInTouchMode(false);
         root.addView(watchTv);
 
-        rootView = root;
         setContentView(root);
 
         loadApps();
@@ -821,8 +807,6 @@ public class MainActivity extends Activity {
         ensureTailscale();
         updateWatchTimes();
         startLoops();
-        current = this;
-        if (rootView != null) rootView.setAlpha(1f);
     }
 
     private void updateWatchTimes() {
@@ -979,7 +963,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
-        if (current == this) current = null;
         ui.removeCallbacksAndMessages(null);
         net.shutdownNow();
         if (fileServer != null) fileServer.stopServer();
