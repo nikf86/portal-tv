@@ -31,9 +31,11 @@ import java.util.List;
 public class FileServer extends Thread {
 
     public static final int PORT = 8787;
+    private static final long MIN_FREE = 200L * 1024 * 1024;   // refuse uploads below ~200 MB free
     private final Context ctx;
     private volatile ServerSocket server;
     private volatile boolean running = false;
+    public volatile long lastActivity = System.currentTimeMillis();
 
     public FileServer(Context c) { this.ctx = c.getApplicationContext(); }
 
@@ -64,6 +66,7 @@ public class FileServer extends Thread {
 
     private void handle(Socket s) {
         try {
+            lastActivity = System.currentTimeMillis();
             s.setSoTimeout(600000);
             BufferedInputStream in = new BufferedInputStream(s.getInputStream(), 65536);
             OutputStream rawOut = s.getOutputStream();
@@ -88,6 +91,11 @@ public class FileServer extends Thread {
 
             if (method.equals("POST") && path.startsWith("/upload") && contentType != null
                     && contentType.toLowerCase().contains("multipart/form-data")) {
+                if (freeBytes() < MIN_FREE) {
+                    byte[] body = ("{\"ok\":false,\"error\":\"low_space\",\"free\":\"" + freeHuman() + "\"}").getBytes("UTF-8");
+                    writeResponse(rawOut, "507 Insufficient Storage", "application/json; charset=utf-8", body);
+                    rawOut.flush(); s.close(); return;
+                }
                 List<String> saved = handleUpload(in, contentType);
                 StringBuilder j = new StringBuilder("{\"ok\":true,\"saved\":[");
                 for (int i = 0; i < saved.size(); i++) { if (i > 0) j.append(','); j.append('"').append(esc(saved.get(i))).append('"'); }
@@ -271,8 +279,23 @@ public class FileServer extends Thread {
         return "0.0.0.0";
     }
 
+    static long freeBytes() {
+        try {
+            android.os.StatFs sf = new android.os.StatFs(
+                    Environment.getExternalStorageDirectory().getPath());
+            return sf.getAvailableBytes();
+        } catch (Exception e) { return Long.MAX_VALUE; }
+    }
+
+    static String freeHuman() {
+        long b = freeBytes();
+        if (b >= 1024L * 1024 * 1024) return String.format(java.util.Locale.US, "%.1f GB", b / 1073741824.0);
+        return String.format(java.util.Locale.US, "%.0f MB", b / 1048576.0);
+    }
+
     private String page() {
         String ip = localIp();
+        String free = freeHuman();
         return "<!doctype html><html lang=el><head><meta charset=utf-8>"
             + "<meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
             + "<title>Αποστολή στο TV</title><style>"
@@ -297,7 +320,7 @@ public class FileServer extends Thread {
             + "<button class=btn id=send disabled>Αποστολή</button>"
             + "<div id=prog class=row style=display:none><div id=pct>0%</div><div class=bar><div class=fill id=fill></div></div></div>"
             + "<div id=msg class=row></div>"
-            + "<div class=dest>TV: http://" + ip + ":" + PORT + "</div>"
+            + "<div class=dest>TV: http://" + ip + ":" + PORT + " &nbsp;·&nbsp; Ελεύθερος χώρος: " + free + "</div>"
             + "</div><script>"
             + "var f=document.getElementById('f'),drop=document.getElementById('drop'),send=document.getElementById('send'),"
             + "list=document.getElementById('list'),prog=document.getElementById('prog'),fill=document.getElementById('fill'),"
@@ -310,7 +333,7 @@ public class FileServer extends Thread {
             + "send.addEventListener('click',function(){if(!f.files.length)return;var fd=new FormData();for(var i=0;i<f.files.length;i++)fd.append('f',f.files[i]);"
             + "var x=new XMLHttpRequest();x.open('POST','/upload');send.disabled=true;prog.style.display='block';msg.textContent='';"
             + "x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded/e.total*100);fill.style.width=p+'%';pct.textContent=p+'%';}};"
-            + "x.onload=function(){prog.style.display='none';if(x.status==200){msg.className='row ok';msg.textContent='✓ Στάλθηκε στην τηλεόραση!';f.value='';show();}else{msg.className='row err';msg.textContent='Σφάλμα '+x.status;send.disabled=false;}};"
+            + "x.onload=function(){prog.style.display='none';if(x.status==200){msg.className='row ok';msg.textContent='✓ Στάλθηκε στην τηλεόραση!';f.value='';show();}else if(x.status==507){msg.className='row err';msg.textContent='Ανεπαρκής χώρος στην τηλεόραση';send.disabled=false;}else{msg.className='row err';msg.textContent='Σφάλμα '+x.status;send.disabled=false;}};"
             + "x.onerror=function(){prog.style.display='none';msg.className='row err';msg.textContent='Σφάλμα σύνδεσης';send.disabled=false;};"
             + "x.send(fd);});"
             + "</script></body></html>";

@@ -41,11 +41,12 @@ public class Prefs {
         "Σκηνή ταινίας|scene|scene.turn_on|scene.movie\n" +
         "Όλα κλειστά|power|homeassistant.turn_off|all";
 
+    // Generic template only — real room map lives on the device, not in the repo.
     public static final String DEFAULT_ROOMS =
-        "Υπνοδωμάτιο#1=sensor.master_bedroom_temperature,sensor.master_bedroom_humidity\n" +
-        "Υπνοδωμάτιο#2 Λαμπρίνη=sensor.bedroom_lambrini_temperature,sensor.bedroom_lambrini_humidity\n" +
-        "Σκάλα=sensor.staircase_temperature,sensor.staircase_humidity\n" +
-        "Σαλόνι=sensor.living_room_temperature,sensor.living_room_humidity";
+        "Room 1=sensor.room1_temperature,sensor.room1_humidity\n" +
+        "Room 2=sensor.room2_temperature,sensor.room2_humidity\n" +
+        "Room 3=sensor.room3_temperature,sensor.room3_humidity\n" +
+        "Room 4=sensor.room4_temperature,sensor.room4_humidity";
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -67,11 +68,15 @@ public class Prefs {
         return out;
     }
 
-    public static final String DEFAULT_BASE = "http://192.168.1.147:8123";   // local HA address (reached over VPN)
+    // No address baked into the repo/APK — the real HA base is set on the device only.
+    public static final String DEFAULT_BASE = "";
     public static String base(Context c)  {
-        String b = get(c).getString(K_BASE, DEFAULT_BASE);
-        return (b == null || b.trim().isEmpty()) ? DEFAULT_BASE : b;
+        return get(c).getString(K_BASE, DEFAULT_BASE);
     }
+
+    public static final String K_LITE = "lite_mode";   // low-memory: hide built-in file explorer
+    public static boolean lite(Context c) { return get(c).getBoolean(K_LITE, false); }
+    public static void setLite(Context c, boolean v) { get(c).edit().putBoolean(K_LITE, v).apply(); }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

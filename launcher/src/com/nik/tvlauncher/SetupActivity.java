@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.provider.Settings;
+import android.widget.CheckBox;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.graphics.Color;
@@ -106,6 +109,34 @@ public class SetupActivity extends Activity {
         quick.setText(Prefs.quickRaw(this));
         root.addView(quick);
 
+        // ----- Launcher options -----
+        root.addView(title("Launcher", 15, false, d));
+
+        final CheckBox lite = new CheckBox(this);
+        lite.setText("Λειτουργία χαμηλής μνήμης (απόκρυψη εξερεύνησης αρχείων)");
+        lite.setTextColor(Color.parseColor("#C8D1DE"));
+        lite.setTextSize(14);
+        lite.setChecked(Prefs.lite(this));
+        root.addView(lite);
+
+        Button defBtn = new Button(this);
+        defBtn.setText("Ορισμός ως προεπιλεγμένος launcher");
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = (int) (10 * d);
+        defBtn.setLayoutParams(dlp);
+        defBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+            } catch (Exception e1) {
+                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
+                Toast.makeText(this, "Settings → Apps → Default apps → Home app → επίλεξε My Launcher",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(defBtn);
+        root.addView(hint("Η επιλογή προεπιλογής γίνεται από τον διάλογο της τηλεόρασης, για ασφάλεια.", d));
+
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setPadding(0, (int) (24 * d), 0, 0);
@@ -119,6 +150,7 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
                 e.putString(Prefs.K_QUICK, quick.getText().toString());
+                e.putBoolean(Prefs.K_LITE, lite.isChecked());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();

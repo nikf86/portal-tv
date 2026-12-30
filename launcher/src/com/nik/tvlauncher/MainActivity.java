@@ -113,11 +113,7 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         loadApps();
-        startClock();
-        refreshWeather(); refreshRooms(); updateStatus();
-        ui.postDelayed(weatherLoop, 30 * 60 * 1000L);
-        ui.postDelayed(roomLoop, 60 * 1000L);
-        ui.postDelayed(statusLoop, 10 * 1000L);
+        // clock + polling start in onResume (and pause in onPause) to spare the low-RAM box
     }
 
     private LinearLayout.LayoutParams col(float weight) {
@@ -176,6 +172,12 @@ public class MainActivity extends Activity {
             ib.setOnLongClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); return true; });
         if (kind.equals("audio"))
             ib.setOnLongClickListener(v -> { openAudioPicker(); return true; });
+        if (kind.equals("files"))
+            ib.setOnLongClickListener(v -> {
+                if (Prefs.lite(this)) toast("Εξερεύνηση αρχείων: ανενεργή (λειτουργία χαμηλής μνήμης)");
+                else startActivity(new Intent(this, FilesActivity.class));
+                return true;
+            });
 
         // focus label: below the icon, aligned to its left edge, shown only while focused
         final TextView lab = text(label, 12, "#EDF0F4", false);
@@ -591,8 +593,10 @@ public class MainActivity extends Activity {
 
     private static final int ICON = 62, RING = 78;
 
+    private final java.util.Map<String, android.graphics.Bitmap> iconCache = new java.util.HashMap<>();
+
     /** circular icon cell with a glowing focus ring. */
-    private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed) {
+    private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed, String cacheKey) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -612,7 +616,11 @@ public class MainActivity extends Activity {
         circ.setClipChildren(true);
         ImageView icon = new ImageView(this);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if (!dashed && iconDr != null) icon.setImageBitmap(circularBitmap(iconDr, dp(ICON)));
+        if (!dashed && iconDr != null) {
+            android.graphics.Bitmap bm = cacheKey != null ? iconCache.get(cacheKey) : null;
+            if (bm == null) { bm = circularBitmap(iconDr, dp(ICON)); if (cacheKey != null) iconCache.put(cacheKey, bm); }
+            icon.setImageBitmap(bm);
+        }
         else if (iconDr != null) icon.setImageDrawable(iconDr);
         else icon.setImageResource(iconRes);
         int ipad = dashed ? dp(20) : 0;
@@ -659,7 +667,7 @@ public class MainActivity extends Activity {
     }
 
     private View appTile(final AppItem a) {
-        View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false);
+        View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false, a.pkg);
         cell.setLongClickable(true);
         cell.setTag(a);
         final boolean moving = a.pkg.equals(movingPkg);
@@ -693,7 +701,7 @@ public class MainActivity extends Activity {
     }
 
     private View addTile() {
-        View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true);
+        View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true, null);
         cell.setOnClickListener(v -> startActivity(new Intent(this, AppsActivity.class)));
         return cell;
     }
@@ -755,6 +763,11 @@ public class MainActivity extends Activity {
 
     // ===== status icons (with flashing) =====
     private void updateStatus() {
+        // auto-stop the file-transfer server after 10 min of no uploads
+        if (fileServerOn && fileServer != null
+                && System.currentTimeMillis() - fileServer.lastActivity > 600000L) {
+            toggleFileServer();
+        }
         audioBtn.setImageResource(isHeadset() ? R.drawable.ic_audio : R.drawable.ic_speaker);
         applyState(audioBtn, ST_NEUTRAL);
         int[] n = netState();
@@ -822,9 +835,28 @@ public class MainActivity extends Activity {
         super.onResume();
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
-        updateStatus();
-        refreshRooms();     // re-fetch immediately after returning (e.g. from Setup)
-        refreshWeather();
+        startLoops();       // immediate refresh + (re)start periodic updates
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        stopLoops();        // stop polling while backgrounded to spare the low-RAM box
+    }
+
+    /** Start the clock + status/room/weather polling (also refreshes immediately). */
+    private void startLoops() {
+        stopLoops();
+        clockTick.run();        // clock + reposts every 10s
+        statusLoop.run();       // status now + every 10s
+        roomLoop.run();         // rooms now + every 60s
+        weatherLoop.run();      // weather now + every 30min
+    }
+
+    private void stopLoops() {
+        ui.removeCallbacks(clockTick);
+        ui.removeCallbacks(statusLoop);
+        ui.removeCallbacks(roomLoop);
+        ui.removeCallbacks(weatherLoop);
     }
 
     // ===== sleep timer =====
