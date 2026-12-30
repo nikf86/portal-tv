@@ -119,6 +119,36 @@ public class SetupActivity extends Activity {
         lite.setChecked(Prefs.lite(this));
         root.addView(lite);
 
+        // Home-button override (works on Google TV, where the default-launcher setting is ignored).
+        final CheckBox homeOv = new CheckBox(this);
+        homeOv.setText("Παράκαμψη κουμπιού Home (για Google TV)");
+        homeOv.setTextColor(Color.parseColor("#C8D1DE"));
+        homeOv.setTextSize(14);
+        homeOv.setChecked(Prefs.homeOverride(this));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = (int) (6 * d);
+        homeOv.setLayoutParams(hlp);
+        root.addView(homeOv);
+        root.addView(hint("Χρειάζεται ενεργοποίηση της υπηρεσίας στις Ρυθμίσεις → Προσβασιμότητα → My Launcher. Δεν απενεργοποιεί το εργοστασιακό launcher.", d));
+
+        Button accBtn = new Button(this);
+        accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = (int) (10 * d);
+        accBtn.setLayoutParams(alp);
+        accBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception e1) {
+                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
+                Toast.makeText(this, "Settings → Accessibility → My Launcher",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(accBtn);
+
         Button defBtn = new Button(this);
         defBtn.setText("Ορισμός ως προεπιλεγμένος launcher");
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
@@ -151,6 +181,7 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
                 e.putString(Prefs.K_QUICK, quick.getText().toString());
                 e.putBoolean(Prefs.K_LITE, lite.isChecked());
+                e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();

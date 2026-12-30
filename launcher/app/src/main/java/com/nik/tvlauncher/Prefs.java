@@ -12,6 +12,26 @@ public class Prefs {
     public static final String K_TOKEN = "ha_token";
     public static final String K_ROOMS = "ha_rooms";
     public static final String K_HIDDEN = "hidden_apps";
+    public static final String K_SHOWN = "shown_apps";   // favorites: packages shown in the rail
+
+    public static boolean hasShown(Context c) { return get(c).contains(K_SHOWN); }
+    public static java.util.Set<String> shown(Context c) {
+        return new java.util.HashSet<>(get(c).getStringSet(K_SHOWN, new java.util.HashSet<String>()));
+    }
+    public static void saveShown(Context c, java.util.Set<String> s) {
+        get(c).edit().putStringSet(K_SHOWN, new java.util.HashSet<>(s)).apply();
+    }
+
+    public static final String K_ORDER = "rail_order";   // explicit rail order (package names, newline-separated)
+    public static java.util.List<String> order(Context c) {
+        String s = get(c).getString(K_ORDER, "");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (s != null) for (String p : s.split("\n")) { p = p.trim(); if (!p.isEmpty()) out.add(p); }
+        return out;
+    }
+    public static void saveOrder(Context c, java.util.List<String> order) {
+        get(c).edit().putString(K_ORDER, android.text.TextUtils.join("\n", order)).apply();
+    }
     public static final String K_QUICK = "quick_controls";
 
     // Label | iconKey(bulb|heat|scene|power) | domain.service | entity_id
@@ -21,11 +41,12 @@ public class Prefs {
         "Σκηνή ταινίας|scene|scene.turn_on|scene.movie\n" +
         "Όλα κλειστά|power|homeassistant.turn_off|all";
 
+    // Generic template only — real room map lives on the device, not in the repo.
     public static final String DEFAULT_ROOMS =
-        "Υπνοδωμάτιο#1=sensor.master_bedroom_temperature,sensor.master_bedroom_humidity\n" +
-        "Υπνοδωμάτιο#2 Λαμπρίνη=sensor.bedroom_lambrini_temperature,sensor.bedroom_lambrini_humidity\n" +
-        "Σκάλα=sensor.staircase_temperature,sensor.staircase_humidity\n" +
-        "Σαλόνι=sensor.living_room_temperature,sensor.living_room_humidity";
+        "Room 1=sensor.room1_temperature,sensor.room1_humidity\n" +
+        "Room 2=sensor.room2_temperature,sensor.room2_humidity\n" +
+        "Room 3=sensor.room3_temperature,sensor.room3_humidity\n" +
+        "Room 4=sensor.room4_temperature,sensor.room4_humidity";
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -47,9 +68,25 @@ public class Prefs {
         return out;
     }
 
-    public static String base(Context c)  { return get(c).getString(K_BASE, ""); }
+    // No address baked into the repo/APK — the real HA base is set on the device only.
+    public static final String DEFAULT_BASE = "";
+    public static String base(Context c)  {
+        return get(c).getString(K_BASE, DEFAULT_BASE);
+    }
+
+    public static final String K_LITE = "lite_mode";   // low-memory: hide built-in file explorer
+    public static boolean lite(Context c) { return get(c).getBoolean(K_LITE, false); }
+    public static void setLite(Context c, boolean v) { get(c).edit().putBoolean(K_LITE, v).apply(); }
+
+    // Home-button override: when on, the accessibility service redirects the stock launcher to us.
+    public static final String K_HOME_OVERRIDE = "home_override";
+    public static boolean homeOverride(Context c) { return get(c).getBoolean(K_HOME_OVERRIDE, false); }
+    public static void setHomeOverride(Context c, boolean v) { get(c).edit().putBoolean(K_HOME_OVERRIDE, v).apply(); }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
-    public static String roomsRaw(Context c) { return get(c).getString(K_ROOMS, DEFAULT_ROOMS); }
+    public static String roomsRaw(Context c) {
+        String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);
+        return (s == null || s.trim().isEmpty()) ? DEFAULT_ROOMS : s;   // never let an empty save blank the tiles
+    }
 
     public static boolean configured(Context c) {
         return !base(c).trim().isEmpty() && !token(c).trim().isEmpty();

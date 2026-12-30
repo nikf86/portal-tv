@@ -77,6 +77,11 @@ public class Prefs {
     public static final String K_LITE = "lite_mode";   // low-memory: hide built-in file explorer
     public static boolean lite(Context c) { return get(c).getBoolean(K_LITE, false); }
     public static void setLite(Context c, boolean v) { get(c).edit().putBoolean(K_LITE, v).apply(); }
+
+    // Home-button override: when on, the accessibility service redirects the stock launcher to us.
+    public static final String K_HOME_OVERRIDE = "home_override";
+    public static boolean homeOverride(Context c) { return get(c).getBoolean(K_HOME_OVERRIDE, false); }
+    public static void setHomeOverride(Context c, boolean v) { get(c).edit().putBoolean(K_HOME_OVERRIDE, v).apply(); }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

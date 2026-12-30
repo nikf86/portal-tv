@@ -30,6 +30,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -63,18 +64,20 @@ public class MainActivity extends Activity {
     private final Locale EL = new Locale("el");
 
     private TextView clockTv, dateTv;
-    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn;
+    private ImageButton audioBtn, netBtn, tsBtn, speedBtn, sleepBtn, settingsBtn, filesBtn;
+    private LinearLayout filePill;
+    private FileServer fileServer;
+    private boolean fileServerOn = false;
     private LinearLayout sleepPill, speedPill;
     private TextView sleepPillText;
 
     private ImageView wIcon;
     private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
-    private ForecastView forecast;
     private LinearLayout roomsGrid, quickGrid, appRow;
 
     private final List<AppItem> apps = new ArrayList<>();
-    private Set<String> hidden = new HashSet<>();
-    private boolean editMode = false;
+    private Set<String> shownSet = new HashSet<>();
+    private String movingPkg = null;   // non-null while the user is moving an app tile
 
     private int sleepMin = 0; private long sleepEndElapsed = 0; private boolean sleepRunning = false;
     private boolean speedRunning = false;
@@ -85,13 +88,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         density = getResources().getDisplayMetrics().density;
-        hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.K_HIDDEN, new HashSet<String>()));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setClipToPadding(false);
         root.setClipChildren(false);
-        root.setPadding(dp(52), dp(36), dp(52), dp(30));   // overscan-safe margins
+        root.setPadding(dp(52), dp(14), dp(52), dp(24));   // overscan-safe sides; tight top so content sits high
 
         root.addView(buildTopBar());
 
@@ -111,11 +113,7 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         loadApps();
-        startClock();
-        refreshWeather(); refreshRooms(); updateStatus();
-        ui.postDelayed(weatherLoop, 30 * 60 * 1000L);
-        ui.postDelayed(roomLoop, 60 * 1000L);
-        ui.postDelayed(statusLoop, 10 * 1000L);
+        // clock + polling start in onResume (and pause in onPause) to spare the low-RAM box
     }
 
     private LinearLayout.LayoutParams col(float weight) {
@@ -134,7 +132,6 @@ public class MainActivity extends Activity {
 
         LinearLayout cb = new LinearLayout(this);
         cb.setOrientation(LinearLayout.VERTICAL);
-        cb.addView(text("Καλησπέρα", 14, "#8C97A6", false));
         clockTv = text("", 38, "#EDF0F4", true);
         dateTv = text("", 14, "#8C97A6", false);
         cb.addView(clockTv); cb.addView(dateTv);
@@ -144,45 +141,72 @@ public class MainActivity extends Activity {
         ctr.setOrientation(LinearLayout.HORIZONTAL);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
         ctr.setClipChildren(false); ctr.setClipToPadding(false);
-        speedPill = buildPill(); sleepPill = buildPill();
-        ctr.addView(speedPill); ctr.addView(sleepPill);
-        audioBtn = controlIcon(R.drawable.ic_audio, "audio");
-        netBtn = controlIcon(R.drawable.ic_network, "network");
-        tsBtn = controlIcon(R.drawable.ic_tailscale, "tailscale");
-        speedBtn = controlIcon(R.drawable.ic_speed, "speed");
-        sleepBtn = controlIcon(R.drawable.ic_child, "sleep");
-        settingsBtn = controlIcon(R.drawable.ic_settings, "settings");
-        ctr.addView(audioBtn); ctr.addView(netBtn); ctr.addView(tsBtn);
-        ctr.addView(speedBtn); ctr.addView(sleepBtn); ctr.addView(settingsBtn);
+        speedPill = buildPill(); sleepPill = buildPill(); filePill = buildPill();
+        ctr.addView(filePill); ctr.addView(speedPill); ctr.addView(sleepPill);
+        ctr.addView(controlIcon(R.drawable.ic_audio, "audio", "Έξοδος ήχου"));
+        ctr.addView(controlIcon(R.drawable.ic_network, "network", "WiFi"));
+        ctr.addView(controlIcon(R.drawable.ic_speed, "speed", "Speedtest"));
+        ctr.addView(controlIcon(R.drawable.ic_child, "sleep", "Παιδικό χρονόμετρο"));
+        ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
+        ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
+        ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
         bar.addView(ctr);
         return bar;
     }
 
     private int CIRCLE() { return dp(52); }   // +20% over the old 44dp
 
-    private ImageButton controlIcon(int res, final String kind) {
+    private View controlIcon(int res, final String kind, String label) {
         final ImageButton ib = new ImageButton(this);
         ib.setImageResource(res);
         ib.setBackgroundResource(R.drawable.circle_ctrl);
         ib.setColorFilter(C_NEUTRAL);
         ib.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         int s = CIRCLE();
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
-        lp.leftMargin = dp(12);
-        ib.setLayoutParams(lp);
+        ib.setLayoutParams(new FrameLayout.LayoutParams(s, s));
         int p = dp(13);
         ib.setPadding(p, p, p, p);
         ib.setFocusable(true);
-        ib.setOnFocusChangeListener((v, has) -> {
-            float sc = has ? 1.12f : 1f;
-            v.animate().scaleX(sc).scaleY(sc).setDuration(120).start();
-        });
         ib.setOnClickListener(v -> doControl(kind));
         if (kind.equals("settings"))
             ib.setOnLongClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); return true; });
         if (kind.equals("audio"))
             ib.setOnLongClickListener(v -> { openAudioPicker(); return true; });
-        return ib;
+        if (kind.equals("files"))
+            ib.setOnLongClickListener(v -> {
+                if (Prefs.lite(this)) toast("Εξερεύνηση αρχείων: ανενεργή (λειτουργία χαμηλής μνήμης)");
+                else startActivity(new Intent(this, FilesActivity.class));
+                return true;
+            });
+
+        // focus label: below the icon, aligned to its left edge, shown only while focused
+        final TextView lab = text(label, 12, "#EDF0F4", false);
+        lab.setSingleLine(true);
+        lab.setVisibility(View.GONE);
+        FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.gravity = Gravity.START | Gravity.TOP;
+        llp.topMargin = s + dp(6);
+        lab.setLayoutParams(llp);
+        ib.setOnFocusChangeListener((v, has) -> lab.setVisibility(has ? View.VISIBLE : View.GONE));
+
+        FrameLayout box = new FrameLayout(this);
+        box.setClipChildren(false); box.setClipToPadding(false);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(s, s);
+        blp.leftMargin = dp(12);
+        box.setLayoutParams(blp);
+        box.addView(ib); box.addView(lab);
+
+        switch (kind) {
+            case "audio": audioBtn = ib; break;
+            case "network": netBtn = ib; break;
+            case "tailscale": tsBtn = ib; break;
+            case "speed": speedBtn = ib; break;
+            case "sleep": sleepBtn = ib; break;
+            case "settings": settingsBtn = ib; break;
+            case "files": filesBtn = ib; break;
+        }
+        return box;
     }
 
     private LinearLayout buildPill() {
@@ -211,9 +235,35 @@ public class MainActivity extends Activity {
                 }
                 case "speed": runSpeedTest(); break;
                 case "sleep": cycleSleep(); break;
+                case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
         } catch (Exception e) { toast("Can't open " + kind); }
+    }
+
+    // ===== file transfer server (Mac / iPhone -> TV Downloads) =====
+    private void toggleFileServer() {
+        if (fileServerOn) {
+            if (fileServer != null) fileServer.stopServer();
+            fileServer = null; fileServerOn = false;
+            if (filePill != null) filePill.setVisibility(View.GONE);
+            applyState(filesBtn, ST_NEUTRAL);
+            toast("Μεταφορά αρχείων: ανενεργή");
+        } else {
+            fileServer = new FileServer(this);
+            fileServer.start();
+            fileServerOn = true;
+            String url = "http://" + FileServer.localIp() + ":" + FileServer.PORT;
+            if (filePill != null) {
+                filePill.removeAllViews();
+                TextView t = text("\uD83D\uDCC1  " + url, 14, "#EDF0F4", true);
+                t.setSingleLine(true);
+                filePill.addView(t);
+                filePill.setVisibility(View.VISIBLE);
+            }
+            applyState(filesBtn, ST_GREEN);
+            toast("Ανοίξτε στο Safari: " + url);
+        }
     }
 
     // ===== audio output cycle =====
@@ -293,22 +343,6 @@ public class MainActivity extends Activity {
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
         c.addView(stats);
-
-        LinearLayout fh = new LinearLayout(this);
-        fh.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams fhlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fhlp.topMargin = dp(10); fhlp.bottomMargin = dp(4);
-        fh.setLayoutParams(fhlp);
-        fh.addView(text("ΠΡΟΓΝΩΣΗ 8 ΩΡΩΝ", 11, "#8A94A6", false),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView lg = text("βροχή  άνεμος", 11, "#8A94A6", false);
-        fh.addView(lg);
-        c.addView(fh);
-
-        forecast = new ForecastView(this);
-        c.addView(forecast, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         return c;
     }
 
@@ -338,10 +372,19 @@ public class MainActivity extends Activity {
     }
 
     // ===== rooms =====
+    private TextView roomStatusTv;
+
     private View buildRoomsCol() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.addView(sectionLabel("Δωμάτια", 0));
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.addView(sectionLabel("Δωμάτια", 0),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        roomStatusTv = text("", 11, "#8A94A6", false);
+        hdr.addView(roomStatusTv);
+        c.addView(hdr);
         roomsGrid = new LinearLayout(this);
         roomsGrid.setOrientation(LinearLayout.VERTICAL);
         c.addView(roomsGrid, new LinearLayout.LayoutParams(
@@ -353,16 +396,23 @@ public class MainActivity extends Activity {
         roomsGrid.removeAllViews();
         LinearLayout t = glassTile();
         t.setGravity(Gravity.CENTER);
-        t.setFocusable(true);
+        t.setFocusable(false);
+        t.setClickable(false);
         t.setBackgroundResource(R.drawable.app_tile_bg);
         t.addView(text("Σύνδεση Home Assistant", 15, "#EDF0F4", true));
-        t.addView(text("Προσθέστε URL + token για θερμοκρασία δωματίων", 11, "#9AA6B2", false));
-        t.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
+        t.addView(text("Κρατήστε πατημένο το ⚙ για ρυθμίσεις", 11, "#9AA6B2", false));
+        // HA section is display-only: open Setup via long-press on the settings icon.
         roomsGrid.addView(t, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
 
     private void showRooms(List<HaClient.Room> rooms) {
+        if (roomStatusTv != null) {
+            String s = HaClient.lastStatus;
+            roomStatusTv.setText(s);
+            roomStatusTv.setTextColor(Color.parseColor(
+                    s.startsWith("OK") ? "#57C98A" : "#E2854B"));
+        }
         roomsGrid.removeAllViews();
         int[] tints = {Color.parseColor("#F2A65C"), Color.parseColor("#7FB2E6"),
                 Color.parseColor("#6FE3B8"), Color.parseColor("#F2A65C")};
@@ -399,6 +449,9 @@ public class MainActivity extends Activity {
         TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
         tr.addView(h);
         t.addView(tr);
+        t.setFocusable(false); t.setClickable(false);   // HA tiles are display-only
+        t.setBackgroundResource(R.drawable.room_tile_bg);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
         return t;
     }
 
@@ -492,11 +545,12 @@ public class MainActivity extends Activity {
         sv.setClipChildren(false); sv.setClipToPadding(false);
         LinearLayout.LayoutParams svlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        svlp.topMargin = dp(4);
+        svlp.topMargin = dp(6);
         sv.setLayoutParams(svlp);
         appRow = new LinearLayout(this);
         appRow.setOrientation(LinearLayout.HORIZONTAL);
-        appRow.setClipChildren(false); appRow.setPadding(dp(4), dp(10), dp(4), dp(14));
+        appRow.setClipChildren(false); appRow.setClipToPadding(false);
+        appRow.setPadding(dp(6), dp(14), dp(6), dp(16));
         sv.addView(appRow);
         return sv;
     }
@@ -505,12 +559,44 @@ public class MainActivity extends Activity {
         appRow.removeAllViews();
         for (AppItem a : visibleApps()) appRow.addView(appTile(a));
         appRow.addView(addTile());
+        if (movingPkg != null) ui.post(() -> focusAppTile(movingPkg));
+    }
+
+    private void focusAppTile(String pkg) {
+        for (int i = 0; i < appRow.getChildCount(); i++) {
+            View c = appRow.getChildAt(i);
+            Object t = c.getTag();
+            if (t instanceof AppItem && ((AppItem) t).pkg.equals(pkg)) { c.requestFocus(); return; }
+        }
+    }
+
+    private void enterMove(String pkg) {
+        movingPkg = pkg;
+        rebuildAppRow();
+        toast("Μετακίνηση: ◀ ▶ για μετακίνηση, OK για ολοκλήρωση");
+    }
+    private void exitMove() {
+        movingPkg = null;
+        rebuildAppRow();
+        toast("Αποθηκεύτηκε");
+    }
+    private void moveApp(String pkg, int dir) {
+        List<String> order = new ArrayList<>();
+        for (AppItem a : visibleApps()) order.add(a.pkg);
+        int i = order.indexOf(pkg);
+        int j = i + dir;
+        if (i < 0 || j < 0 || j >= order.size()) return;   // clamp at ends
+        order.remove(i); order.add(j, pkg);
+        Prefs.saveOrder(this, order);
+        rebuildAppRow();
     }
 
     private static final int ICON = 62, RING = 78;
 
+    private final java.util.Map<String, android.graphics.Bitmap> iconCache = new java.util.HashMap<>();
+
     /** circular icon cell with a glowing focus ring. */
-    private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed) {
+    private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed, String cacheKey) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -530,7 +616,11 @@ public class MainActivity extends Activity {
         circ.setClipChildren(true);
         ImageView icon = new ImageView(this);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if (!dashed && iconDr != null) icon.setImageBitmap(circularBitmap(iconDr, dp(ICON)));
+        if (!dashed && iconDr != null) {
+            android.graphics.Bitmap bm = cacheKey != null ? iconCache.get(cacheKey) : null;
+            if (bm == null) { bm = circularBitmap(iconDr, dp(ICON)); if (cacheKey != null) iconCache.put(cacheKey, bm); }
+            icon.setImageBitmap(bm);
+        }
         else if (iconDr != null) icon.setImageDrawable(iconDr);
         else icon.setImageResource(iconRes);
         int ipad = dashed ? dp(20) : 0;
@@ -556,8 +646,6 @@ public class MainActivity extends Activity {
         cell.setFocusable(true); cell.setClickable(true);
         cell.setOnFocusChangeListener((v, has) -> {
             ring.setSelected(has);
-            float sc = has ? 1.1f : 1f;
-            v.animate().scaleX(sc).scaleY(sc).setDuration(120).start();
             lab.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#B9C2CF"));
         });
         return cell;
@@ -579,16 +667,41 @@ public class MainActivity extends Activity {
     }
 
     private View appTile(final AppItem a) {
-        View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false);
+        View cell = circleCell(a.icon, R.drawable.ic_launcher, Color.parseColor("#2233405A"), a.label, false, a.pkg);
         cell.setLongClickable(true);
         cell.setTag(a);
-        cell.setOnClickListener(v -> { AppItem it = (AppItem) v.getTag(); if (editMode) toggleHidden(it); else launchApp(it); });
-        cell.setOnLongClickListener(v -> { startActivity(new Intent(this, AppsActivity.class)); return true; });
+        final boolean moving = a.pkg.equals(movingPkg);
+        if (moving) {                      // "picked up" look while being moved
+            cell.setSelected(true);
+            cell.setTranslationY(-dp(10));
+            cell.setAlpha(0.9f);
+        }
+        cell.setOnClickListener(v -> {
+            if (movingPkg != null) exitMove();          // OK drops the tile
+            else launchApp((AppItem) v.getTag());
+        });
+        cell.setOnLongClickListener(v -> {
+            if (movingPkg == null) enterMove(a.pkg);     // long-press picks it up
+            else exitMove();
+            return true;
+        });
+        cell.setOnKeyListener((v, code, ev) -> {
+            if (movingPkg == null || ev.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (!a.pkg.equals(movingPkg)) return false;
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:  moveApp(a.pkg, -1); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: moveApp(a.pkg, +1); return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_BACK:       exitMove(); return true;
+            }
+            return false;
+        });
         return cell;
     }
 
     private View addTile() {
-        View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true);
+        View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true, null);
         cell.setOnClickListener(v -> startActivity(new Intent(this, AppsActivity.class)));
         return cell;
     }
@@ -631,7 +744,6 @@ public class MainActivity extends Activity {
                     wRain.setText(String.format(Locale.US, "%.1f mm", w.rainMm));
                     wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());
                     wGust.setText(Math.round(w.gustKmh) + " χλμ/ώ");
-                    forecast.setData(w);
                 });
             } catch (Exception e) {
                 ui.post(() -> wCond.setText("Μη διαθέσιμο"));
@@ -651,6 +763,11 @@ public class MainActivity extends Activity {
 
     // ===== status icons (with flashing) =====
     private void updateStatus() {
+        // auto-stop the file-transfer server after 10 min of no uploads
+        if (fileServerOn && fileServer != null
+                && System.currentTimeMillis() - fileServer.lastActivity > 600000L) {
+            toggleFileServer();
+        }
         audioBtn.setImageResource(isHeadset() ? R.drawable.ic_audio : R.drawable.ic_speaker);
         applyState(audioBtn, ST_NEUTRAL);
         int[] n = netState();
@@ -716,9 +833,52 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.K_HIDDEN, new HashSet<String>()));
+        shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
-        updateStatus();
+        ensureTailscale();  // nudge the VPN up so HA is reachable while the launcher is active
+        startLoops();       // immediate refresh + (re)start periodic updates
+    }
+
+    private long lastTsNudge = 0L;
+
+    /**
+     * Ask Tailscale to (re)connect whenever the launcher is in front, so HA over the tailnet
+     * stays reachable. Uses Tailscale's public automation receiver — it only takes effect once
+     * the user has signed in and granted the VPN permission; otherwise it is a harmless no-op.
+     * Nothing here can force a connection without Tailscale's own consent.
+     */
+    private void ensureTailscale() {
+        try {
+            if (getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn") == null) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastTsNudge < 20000L) return;   // at most once per 20s
+            lastTsNudge = now;
+            Intent i = new Intent("com.tailscale.ipn.CONNECT_VPN");
+            i.setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver");
+            sendBroadcast(i);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        stopLoops();        // stop polling while backgrounded to spare the low-RAM box
+    }
+
+    /** Start the clock + status/room/weather polling (also refreshes immediately). */
+    private void startLoops() {
+        stopLoops();
+        clockTick.run();        // clock + reposts every 10s
+        statusLoop.run();       // status now + every 10s
+        roomLoop.run();         // rooms now + every 60s
+        weatherLoop.run();      // weather now + every 30min
+    }
+
+    private void stopLoops() {
+        ui.removeCallbacks(clockTick);
+        ui.removeCallbacks(statusLoop);
+        ui.removeCallbacks(roomLoop);
+        ui.removeCallbacks(weatherLoop);
     }
 
     // ===== sleep timer =====
@@ -809,58 +969,69 @@ public class MainActivity extends Activity {
     }
 
     // ===== apps =====
-    private void loadApps() {
-        PackageManager pm = getPackageManager();
+    // Comprehensive: every installed app that has a launch intent (TV + phone apps).
+    static List<AppItem> allLaunchable(PackageManager pm, String self) {
         Map<String, AppItem> map = new LinkedHashMap<>();
-        collect(pm, map, Intent.CATEGORY_LEANBACK_LAUNCHER);
-        collect(pm, map, Intent.CATEGORY_LAUNCHER);
-        apps.clear(); apps.addAll(map.values());
-        Collections.sort(apps, new Comparator<AppItem>() {
-            public int compare(AppItem a, AppItem b) { return a.label.compareToIgnoreCase(b.label); }
-        });
-        rebuildAppRow();
-    }
-    private void collect(PackageManager pm, Map<String, AppItem> map, String category) {
-        Intent it = new Intent(Intent.ACTION_MAIN); it.addCategory(category);
-        for (ResolveInfo ri : pm.queryIntentActivities(it, 0)) {
-            String pkg = ri.activityInfo.packageName;
-            if (pkg.equals(getPackageName()) || map.containsKey(pkg)) continue;
-            Intent launch = pm.getLaunchIntentForPackage(pkg);
+        for (android.content.pm.ApplicationInfo info : pm.getInstalledApplications(0)) {
+            String pkg = info.packageName;
+            if (pkg.equals(self) || map.containsKey(pkg)) continue;
+            Intent launch = pm.getLeanbackLaunchIntentForPackage(pkg);
+            boolean leanback = launch != null;
+            if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
             if (launch == null) continue;
             AppItem ai = new AppItem();
-            ai.pkg = pkg; ai.label = ri.loadLabel(pm).toString();
-            try { ai.icon = ri.loadIcon(pm); } catch (Exception e) { ai.icon = null; }
-            ai.intent = launch; map.put(pkg, ai);
+            ai.pkg = pkg; ai.intent = launch; ai.leanback = leanback;
+            try { ai.label = pm.getApplicationLabel(info).toString(); } catch (Exception e) { ai.label = pkg; }
+            try { ai.icon = pm.getApplicationIcon(info); } catch (Exception e) { ai.icon = null; }
+            map.put(pkg, ai);
         }
+        List<AppItem> out = new ArrayList<>(map.values());
+        Collections.sort(out, new Comparator<AppItem>() {
+            public int compare(AppItem a, AppItem b) { return a.label.compareToIgnoreCase(b.label); }
+        });
+        return out;
+    }
+
+    private void loadApps() {
+        apps.clear();
+        apps.addAll(allLaunchable(getPackageManager(), getPackageName()));
+        // First run: default the rail to the TV (leanback) apps; user curates with the + picker.
+        if (!Prefs.hasShown(this)) {
+            Set<String> def = new HashSet<>();
+            for (AppItem a : apps) if (a.leanback) def.add(a.pkg);
+            if (def.isEmpty()) for (AppItem a : apps) def.add(a.pkg);
+            Prefs.saveShown(this, def);
+        }
+        shownSet = Prefs.shown(this);
+        rebuildAppRow();
     }
     private void launchApp(AppItem a) {
         try { a.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(a.intent); }
         catch (Exception e) { toast("Can't open " + a.label); }
     }
-    private void toggleHidden(AppItem a) {
-        if (hidden.contains(a.pkg)) hidden.remove(a.pkg); else hidden.add(a.pkg);
-        Prefs.get(this).edit().putStringSet(Prefs.K_HIDDEN, new HashSet<>(hidden)).apply();
-        rebuildAppRow();
-    }
     private List<AppItem> visibleApps() {
-        if (editMode) return apps;
+        Map<String, AppItem> byPkg = new LinkedHashMap<>();
+        for (AppItem a : apps) if (shownSet.contains(a.pkg)) byPkg.put(a.pkg, a);
         List<AppItem> v = new ArrayList<>();
-        for (AppItem a : apps) if (!hidden.contains(a.pkg)) v.add(a);
+        for (String pkg : Prefs.order(this)) {        // stored order first
+            AppItem a = byPkg.remove(pkg);
+            if (a != null) v.add(a);
+        }
+        v.addAll(byPkg.values());                      // any new/unordered apps after
         return v;
     }
 
+
     @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            editMode = !editMode; rebuildAppRow();
-            toast(editMode ? "Επεξεργασία: κράτα πατημένο για απόκρυψη" : "Έτοιμο");
+            startActivity(new Intent(this, AppsActivity.class));
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_BACK && editMode) { editMode = false; rebuildAppRow(); return true; }
         if (keyCode == KeyEvent.KEYCODE_BACK) return true;
         return super.onKeyDown(keyCode, e);
     }
 
-    static class AppItem { String pkg, label; Drawable icon; Intent intent; }
+    static class AppItem { String pkg, label; Drawable icon; Intent intent; boolean leanback; }
 
     private TextView text(String s, int sp, String color, boolean bold) {
         TextView tv = new TextView(this);
@@ -876,5 +1047,6 @@ public class MainActivity extends Activity {
         super.onDestroy();
         ui.removeCallbacksAndMessages(null);
         net.shutdownNow();
+        if (fileServer != null) fileServer.stopServer();
     }
 }

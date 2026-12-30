@@ -396,11 +396,12 @@ public class MainActivity extends Activity {
         roomsGrid.removeAllViews();
         LinearLayout t = glassTile();
         t.setGravity(Gravity.CENTER);
-        t.setFocusable(true);
+        t.setFocusable(false);
+        t.setClickable(false);
         t.setBackgroundResource(R.drawable.app_tile_bg);
         t.addView(text("Σύνδεση Home Assistant", 15, "#EDF0F4", true));
-        t.addView(text("Προσθέστε URL + token για θερμοκρασία δωματίων", 11, "#9AA6B2", false));
-        t.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
+        t.addView(text("Κρατήστε πατημένο το ⚙ για ρυθμίσεις", 11, "#9AA6B2", false));
+        // HA section is display-only: open Setup via long-press on the settings icon.
         roomsGrid.addView(t, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
@@ -448,10 +449,9 @@ public class MainActivity extends Activity {
         TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
         tr.addView(h);
         t.addView(tr);
-        t.setFocusable(true); t.setClickable(true);
-        t.setBackgroundResource(R.drawable.room_tile_bg);   // glass + focus highlight
+        t.setFocusable(false); t.setClickable(false);   // HA tiles are display-only
+        t.setBackgroundResource(R.drawable.room_tile_bg);
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
-        t.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         return t;
     }
 
@@ -835,7 +835,29 @@ public class MainActivity extends Activity {
         super.onResume();
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
+        ensureTailscale();  // nudge the VPN up so HA is reachable while the launcher is active
         startLoops();       // immediate refresh + (re)start periodic updates
+    }
+
+    private long lastTsNudge = 0L;
+
+    /**
+     * Ask Tailscale to (re)connect whenever the launcher is in front, so HA over the tailnet
+     * stays reachable. Uses Tailscale's public automation receiver — it only takes effect once
+     * the user has signed in and granted the VPN permission; otherwise it is a harmless no-op.
+     * Nothing here can force a connection without Tailscale's own consent.
+     */
+    private void ensureTailscale() {
+        try {
+            if (getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn") == null) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastTsNudge < 20000L) return;   // at most once per 20s
+            lastTsNudge = now;
+            Intent i = new Intent("com.tailscale.ipn.CONNECT_VPN");
+            i.setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver");
+            sendBroadcast(i);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override protected void onPause() {

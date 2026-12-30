@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">My Launcher</string>
+    <string name="home_override_desc">Όταν είναι ενεργό, το πάτημα του κουμπιού Home ανοίγει το My Launcher αντί για το εργοστασιακό launcher του Google TV. Δεν απενεργοποιεί τίποτα και αναιρείται ανά πάσα στιγμή.</string>
 </resources>

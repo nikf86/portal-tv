@@ -12,6 +12,9 @@ import java.util.List;
 /** Reads room temperature/humidity from Home Assistant over Tailscale. */
 public class HaClient {
 
+    public static volatile String lastStatus = "";   // shown on the dashboard for diagnosis
+    private static volatile String lastReadStatus = "";
+
     public static class Room {
         public String name;
         public String temp = "–";   // e.g. "21.4°"
@@ -25,62 +28,80 @@ public class HaClient {
         String b = base == null ? "" : base.trim();
         if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
         final String tk = token == null ? "" : token.trim();
+        int okN = 0; String firstErr = null;
         for (String[] r : rooms) {
             Room room = new Room();
             room.name = r[0];
             String t = readState(b, tk, r[1]);
+            if (t == null && firstErr == null) firstErr = lastReadStatus;
             String h = r.length > 2 ? readState(b, tk, r[2]) : null;
             if (t != null) {
                 room.temp = fmtTemp(t);
                 room.ok = true;
+                okN++;
             }
             if (h != null) {
                 room.hum = fmtHum(h);
             }
             out.add(room);
         }
+        if (okN > 0) lastStatus = "OK " + okN + "/" + rooms.size();
+        else if (firstErr != null) lastStatus = firstErr;
+        else lastStatus = "χωρίς δεδομένα";
         return out;
     }
 
-    /** Raw-socket GET so the Authorization header is transmitted exactly as-is. */
+    /** Standard HTTP client so framing/keep-alive are handled correctly over the Tailscale link. */
     private static String readState(String base, String token, String entity) {
         if (entity == null || entity.isEmpty()) return null;
-        java.net.Socket s = null;
+        HttpURLConnection c = null;
         try {
-            java.net.URI uri = java.net.URI.create(base + "/api/states/" + entity);
-            int port = uri.getPort() == -1 ? 80 : uri.getPort();
-            s = new java.net.Socket();
-            s.connect(new java.net.InetSocketAddress(uri.getHost(), port), 4000);
-            s.setSoTimeout(6000);
-            String req = "GET " + uri.getRawPath() + " HTTP/1.1\r\n"
-                    + "Host: " + uri.getHost() + ":" + port + "\r\n"
-                    + "Authorization: Bearer " + token.trim() + "\r\n"
-                    + "Accept: application/json\r\n"
-                    + "Connection: close\r\n\r\n";
-            java.io.OutputStream os = s.getOutputStream();
-            os.write(req.getBytes("UTF-8")); os.flush();
-            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[4096]; int n;
-            java.io.InputStream is = s.getInputStream();
-            while ((n = is.read(buf)) != -1) bo.write(buf, 0, n);
-            String resp = bo.toString("UTF-8");
-            int sp = resp.indexOf("\r\n\r\n");
-            String head = sp >= 0 ? resp.substring(0, sp) : resp;
-            String body = sp >= 0 ? resp.substring(sp + 4) : "";
-            int code = 0;
-            try { code = Integer.parseInt(head.split("\r\n")[0].split(" ")[1]); } catch (Exception e) {}
-            if (code != 200) { android.util.Log.e("TVL", "raw " + code + " " + entity); return null; }
-            if (head.toLowerCase().contains("transfer-encoding: chunked")) body = dechunk(body);
+            String tt = token.trim();
+            URL u = new URL(base + "/api/states/" + entity);
+            c = (HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("Authorization", "Bearer " + tt);
+            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("User-Agent", "TVLauncher/1.0");
+            String fp = tt.length() > 12 ? (tt.substring(0, 6) + ".." + tt.substring(tt.length() - 6)) : "short";
+            android.util.Log.e("TVL", "SEND2 " + u + " toklen=" + tt.length() + " fp=" + fp);
+            int code = c.getResponseCode();
+            if (code != 200) {
+                lastReadStatus = (code == 401 ? "401 μη έγκυρο token" : "HTTP " + code);
+                String em = "";
+                try { java.io.InputStream es = c.getErrorStream(); if (es != null) em = new String(readAll(es), "UTF-8"); } catch (Exception ig) {}
+                android.util.Log.e("TVL", "RESP2 " + code + " " + entity + " body[" + em + "]");
+                return null;
+            }
+            String body = new String(readAll(c.getInputStream()), "UTF-8");
+            lastReadStatus = "OK";
             JSONObject o = new JSONObject(body.trim());
             String st = o.optString("state", "");
             if (st.isEmpty() || st.equals("unknown") || st.equals("unavailable")) return null;
             return st;
+        } catch (java.net.SocketTimeoutException e) {
+            lastReadStatus = "λήξη χρόνου (δίκτυο)"; return null;
+        } catch (java.net.ConnectException e) {
+            lastReadStatus = "αδύνατη σύνδεση (URL/δίκτυο)"; return null;
+        } catch (java.net.UnknownHostException e) {
+            lastReadStatus = "λάθος διεύθυνση (URL)"; return null;
         } catch (Exception e) {
-            android.util.Log.e("TVL", "raw err " + entity + " " + e);
+            lastReadStatus = "σφάλμα: " + e.getClass().getSimpleName();
+            android.util.Log.e("TVL", "err2 " + entity + " " + e);
             return null;
         } finally {
-            if (s != null) try { s.close(); } catch (Exception e) {}
+            if (c != null) c.disconnect();
         }
+    }
+
+    private static byte[] readAll(java.io.InputStream is) throws java.io.IOException {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096]; int n;
+        while ((n = is.read(buf)) != -1) bo.write(buf, 0, n);
+        return bo.toByteArray();
     }
 
     private static String dechunk(String b) {

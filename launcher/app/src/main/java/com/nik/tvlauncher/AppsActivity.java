@@ -32,7 +32,7 @@ public class AppsActivity extends Activity {
 
     private float d;
     private final List<App> apps = new ArrayList<>();
-    private Set<String> hidden;
+    private Set<String> shown;
     private Grid adapter;
 
     static class App { String pkg, label; Drawable icon; }
@@ -43,7 +43,7 @@ public class AppsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         d = getResources().getDisplayMetrics().density;
-        hidden = new HashSet<>(Prefs.get(this).getStringSet(Prefs.K_HIDDEN, new HashSet<String>()));
+        shown = Prefs.shown(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -58,7 +58,7 @@ public class AppsActivity extends Activity {
         root.addView(h);
 
         TextView sub = new TextView(this);
-        sub.setText("Πατήστε για εμφάνιση/απόκρυψη. Οι επιλεγμένες εμφανίζονται στην αρχική.");
+        sub.setText("Πατήστε για προσθήκη/αφαίρεση. Οι επιλεγμένες (✓) εμφανίζονται στην αρχική.");
         sub.setTextColor(Color.parseColor("#8C97A6"));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         sub.setPadding(0, dp(4), 0, dp(14));
@@ -72,9 +72,13 @@ public class AppsActivity extends Activity {
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setVerticalSpacing(dp(10));
         grid.setHorizontalSpacing(dp(10));
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        grid.setFocusable(true);
+        grid.setChoiceMode(GridView.CHOICE_MODE_NONE);
+        grid.setSelector(R.drawable.app_tile_bg);
+        grid.setDrawSelectorOnTop(false);
         adapter = new Grid();
         grid.setAdapter(adapter);
+        grid.setOnItemClickListener((parent, view, pos, id) -> toggle(apps.get(pos).pkg));
         root.addView(grid, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -82,31 +86,16 @@ public class AppsActivity extends Activity {
     }
 
     private void loadApps() {
-        PackageManager pm = getPackageManager();
-        Map<String, App> map = new LinkedHashMap<>();
-        collect(pm, map, Intent.CATEGORY_LEANBACK_LAUNCHER);
-        collect(pm, map, Intent.CATEGORY_LAUNCHER);
-        apps.clear(); apps.addAll(map.values());
-        Collections.sort(apps, new Comparator<App>() {
-            public int compare(App a, App b) { return a.label.compareToIgnoreCase(b.label); }
-        });
-    }
-
-    private void collect(PackageManager pm, Map<String, App> map, String category) {
-        Intent it = new Intent(Intent.ACTION_MAIN); it.addCategory(category);
-        for (ResolveInfo ri : pm.queryIntentActivities(it, 0)) {
-            String pkg = ri.activityInfo.packageName;
-            if (pkg.equals(getPackageName()) || map.containsKey(pkg)) continue;
-            if (pm.getLaunchIntentForPackage(pkg) == null) continue;
-            App a = new App(); a.pkg = pkg; a.label = ri.loadLabel(pm).toString();
-            try { a.icon = ri.loadIcon(pm); } catch (Exception e) {}
-            map.put(pkg, a);
+        apps.clear();
+        for (MainActivity.AppItem it : MainActivity.allLaunchable(getPackageManager(), getPackageName())) {
+            App a = new App(); a.pkg = it.pkg; a.label = it.label; a.icon = it.icon;
+            apps.add(a);
         }
     }
 
     private void toggle(String pkg) {
-        if (hidden.contains(pkg)) hidden.remove(pkg); else hidden.add(pkg);
-        Prefs.get(this).edit().putStringSet(Prefs.K_HIDDEN, new HashSet<>(hidden)).apply();
+        if (shown.contains(pkg)) shown.remove(pkg); else shown.add(pkg);
+        Prefs.saveShown(this, shown);
         adapter.notifyDataSetChanged();
     }
 
@@ -119,9 +108,8 @@ public class AppsActivity extends Activity {
             LinearLayout cell = new LinearLayout(AppsActivity.this);
             cell.setOrientation(LinearLayout.HORIZONTAL);
             cell.setGravity(Gravity.CENTER_VERTICAL);
-            cell.setBackgroundResource(R.drawable.app_tile_bg);
             cell.setPadding(dp(12), dp(10), dp(12), dp(10));
-            cell.setFocusable(true); cell.setClickable(true);
+            cell.setFocusable(false); cell.setClickable(false);
 
             ImageView icon = new ImageView(AppsActivity.this);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -139,13 +127,11 @@ public class AppsActivity extends Activity {
             cell.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView mark = new TextView(AppsActivity.this);
-            boolean shown = !hidden.contains(a.pkg);
-            mark.setText(shown ? "✓" : "＋");
-            mark.setTextColor(Color.parseColor(shown ? "#57C98A" : "#8C97A6"));
+            boolean isOn = shown.contains(a.pkg);
+            mark.setText(isOn ? "✓" : "＋");
+            mark.setTextColor(Color.parseColor(isOn ? "#57C98A" : "#8C97A6"));
             mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             cell.addView(mark);
-
-            cell.setOnClickListener(v -> toggle(a.pkg));
             return cell;
         }
     }

@@ -1,7 +1,15 @@
 package com.nik.tvlauncher;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.provider.Settings;
+import android.widget.CheckBox;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
@@ -47,6 +55,44 @@ public class SetupActivity extends Activity {
         token.setText(Prefs.token(this));
         root.addView(token);
 
+        // length indicator (never shows the token itself) + paste/clear buttons
+        final TextView lenLabel = hint("", d);
+        final Runnable updLen = () -> lenLabel.setText("μήκος: " + token.getText().toString().trim().length() + " χαρακτήρες");
+        token.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) { updLen.run(); }
+        });
+        updLen.run();
+
+        LinearLayout tokRow = new LinearLayout(this);
+        tokRow.setOrientation(LinearLayout.HORIZONTAL);
+        tokRow.setGravity(Gravity.CENTER_VERTICAL);
+        tokRow.setPadding(0, (int) (8 * d), 0, 0);
+        Button paste = new Button(this);
+        paste.setText("Επικόλληση");
+        paste.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(SetupActivity.this);
+                if (t != null && t.length() > 0) {
+                    token.setText(t.toString().trim());
+                    Toast.makeText(SetupActivity.this, "Επικολλήθηκε", Toast.LENGTH_SHORT).show();
+                } else Toast.makeText(SetupActivity.this, "Κενό πρόχειρο", Toast.LENGTH_SHORT).show();
+            } else Toast.makeText(SetupActivity.this, "Κενό πρόχειρο", Toast.LENGTH_SHORT).show();
+        });
+        tokRow.addView(paste);
+        Button clear = new Button(this);
+        clear.setText("Καθαρισμός");
+        LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp2.leftMargin = (int) (12 * d); clp2.rightMargin = (int) (16 * d);
+        clear.setLayoutParams(clp2);
+        clear.setOnClickListener(v -> token.setText(""));
+        tokRow.addView(clear);
+        tokRow.addView(lenLabel);
+        root.addView(tokRow);
+
         root.addView(title("Rooms  (Name=temp_entity,humidity_entity)", 15, false, d));
         final EditText rooms = field(d);
         rooms.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -63,6 +109,64 @@ public class SetupActivity extends Activity {
         quick.setText(Prefs.quickRaw(this));
         root.addView(quick);
 
+        // ----- Launcher options -----
+        root.addView(title("Launcher", 15, false, d));
+
+        final CheckBox lite = new CheckBox(this);
+        lite.setText("Λειτουργία χαμηλής μνήμης (απόκρυψη εξερεύνησης αρχείων)");
+        lite.setTextColor(Color.parseColor("#C8D1DE"));
+        lite.setTextSize(14);
+        lite.setChecked(Prefs.lite(this));
+        root.addView(lite);
+
+        // Home-button override (works on Google TV, where the default-launcher setting is ignored).
+        final CheckBox homeOv = new CheckBox(this);
+        homeOv.setText("Παράκαμψη κουμπιού Home (για Google TV)");
+        homeOv.setTextColor(Color.parseColor("#C8D1DE"));
+        homeOv.setTextSize(14);
+        homeOv.setChecked(Prefs.homeOverride(this));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = (int) (6 * d);
+        homeOv.setLayoutParams(hlp);
+        root.addView(homeOv);
+        root.addView(hint("Χρειάζεται ενεργοποίηση της υπηρεσίας στις Ρυθμίσεις → Προσβασιμότητα → My Launcher. Δεν απενεργοποιεί το εργοστασιακό launcher.", d));
+
+        Button accBtn = new Button(this);
+        accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = (int) (10 * d);
+        accBtn.setLayoutParams(alp);
+        accBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception e1) {
+                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
+                Toast.makeText(this, "Settings → Accessibility → My Launcher",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(accBtn);
+
+        Button defBtn = new Button(this);
+        defBtn.setText("Ορισμός ως προεπιλεγμένος launcher");
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = (int) (10 * d);
+        defBtn.setLayoutParams(dlp);
+        defBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+            } catch (Exception e1) {
+                try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
+                Toast.makeText(this, "Settings → Apps → Default apps → Home app → επίλεξε My Launcher",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(defBtn);
+        root.addView(hint("Η επιλογή προεπιλογής γίνεται από τον διάλογο της τηλεόρασης, για ασφάλεια.", d));
+
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setPadding(0, (int) (24 * d), 0, 0);
@@ -76,6 +180,8 @@ public class SetupActivity extends Activity {
                 e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
                 e.putString(Prefs.K_ROOMS, rooms.getText().toString());
                 e.putString(Prefs.K_QUICK, quick.getText().toString());
+                e.putBoolean(Prefs.K_LITE, lite.isChecked());
+                e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();
