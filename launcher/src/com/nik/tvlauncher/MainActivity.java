@@ -473,24 +473,26 @@ public class MainActivity extends Activity {
         nameTv.setLayoutParams(nlp);
         t.addView(nameTv);
 
-        TextView tempTv = text(room.ok ? room.temp : "–", 19, "#ECEFF3", true);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = dp(2);
-        tempTv.setLayoutParams(tlp);
-        t.addView(tempTv);
-
+        LinearLayout tr = new LinearLayout(this);
+        tr.setOrientation(LinearLayout.HORIZONTAL);
+        tr.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trlp.topMargin = dp(2);
+        tr.setLayoutParams(trlp);
+        tr.addView(text(room.ok ? room.temp : "–", 20, "#ECEFF3", true));
         TextView h = text("Υγρασία " + room.hum, 14, "#6FC0E6", false);
         h.setSingleLine(true);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.topMargin = dp(1);
+        hlp.leftMargin = dp(10);
         h.setLayoutParams(hlp);
-        t.addView(h);
+        tr.addView(h);
+        t.addView(tr);
 
         t.setFocusable(false); t.setClickable(false);
         t.setBackgroundResource(R.drawable.room_tile_bg);
-        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        t.setPadding(dp(14), dp(9), dp(14), dp(9));
         return t;
     }
 
