@@ -21,17 +21,20 @@ public class RainStrip extends View {
     private final Paint hot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lab = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint msg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
 
     public RainStrip(Context c) {
         super(c);
         d = c.getResources().getDisplayMetrics().density;
-        dot.setColor(Color.parseColor("#6FC0E6"));
-        hot.setColor(Color.parseColor("#E2574B"));
-        dim.setColor(Color.parseColor("#202A37"));
-        lab.setColor(Color.parseColor("#6E7A88"));
-        lab.setTextSize(9 * d);
+        dot.setColor(Color.parseColor("#7FD0F2"));
+        hot.setColor(Color.parseColor("#F2574B"));
+        dim.setColor(Color.parseColor("#3A4A5E"));
+        lab.setColor(Color.parseColor("#9AA6B2"));
+        lab.setTextSize(10 * d);
         lab.setTextAlign(Paint.Align.CENTER);
+        msg.setColor(Color.parseColor("#AEB8C6"));
+        msg.setTextSize(12 * d);
     }
 
     public void setData(Weather w) {
@@ -53,7 +56,7 @@ public class RainStrip extends View {
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         int wd = MeasureSpec.getSize(wSpec);
-        setMeasuredDimension(wd, Math.round(66 * d));
+        setMeasuredDimension(wd, Math.round(72 * d));
     }
 
     private static int litFor(double v) {
@@ -66,16 +69,16 @@ public class RainStrip extends View {
     protected void onDraw(Canvas cv) {
         int w = getWidth(), h = getHeight();
         if (w == 0) return;
-        float labelH = 14 * d, topPad = 6 * d;
+        float labelH = 15 * d, topPad = 8 * d;
         float baseY = h - labelH;
         float topY = topPad;
 
-        if (!hasData || !anyRain) {
-            Paint msg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            msg.setColor(Color.parseColor("#6E7A88"));
-            msg.setTextSize(11 * d);
-            String t = hasData ? "Δεν αναμένεται βροχή τις επόμενες 8 ώρες." : "Βροχή 8ω — φόρτωση…";
-            cv.drawText(t, 0, h / 2f + 4 * d, msg);
+        if (!hasData) {
+            cv.drawText("Βροχή 8ω — φόρτωση…", 0, h / 2f + 4 * d, msg);
+            return;
+        }
+        if (!anyRain) {
+            cv.drawText("Δεν αναμένεται βροχή τις επόμενες 8 ώρες.", 0, h / 2f + 4 * d, msg);
             return;
         }
 
@@ -83,7 +86,7 @@ public class RainStrip extends View {
         float slot = (float) w / n;
         float span = baseY - topY;
         float rowH = span / ROWS;
-        float rDot = Math.min(rowH * 0.34f, 3.2f * d);
+        float rDot = Math.min(rowH * 0.38f, 4f * d);
 
         for (int i = 0; i < n; i++) {
             float cx = slot * (i + 0.5f);
