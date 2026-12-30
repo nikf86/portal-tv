@@ -47,16 +47,40 @@ public class HomeOverrideService extends AccessibilityService {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            pollForeground();
             if (curApp != null) flush();
             if (overlayShown) updateOverlayText();
-            if (curApp != null || overlayShown) h.postDelayed(this, 15000L);
+            if (Prefs.watchTimer(HomeOverrideService.this) || overlayShown)
+                h.postDelayed(this, 15000L);
         }
     };
+
+    private void pollForeground() {
+        if (!Prefs.watchTimer(this)) return;
+        try {
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return;
+            CharSequence pkg = root.getPackageName();
+            try { root.recycle(); } catch (Throwable ignored) {}
+            if (pkg == null) return;
+            String p = pkg.toString();
+            String key = watchKey(p);
+            if (key != null) {
+                if (curApp == null) startSession(key);
+                else if (!curApp.equals(key)) { flushAndClear(); startSession(key); }
+            } else if (curApp != null && leavingToOtherApp(p)) {
+                flushAndClear();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
 
     @Override
     protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildLaunchables();
+        h.removeCallbacks(tick);
+        h.post(tick);
     }
 
     private void buildLaunchables() {
@@ -130,8 +154,6 @@ public class HomeOverrideService extends AccessibilityService {
     private void startSession(String key) {
         curApp = key;
         lastFlush = SystemClock.elapsedRealtime();
-        h.removeCallbacks(tick);
-        h.postDelayed(tick, 15000L);
     }
 
     private void flush() {
@@ -193,8 +215,6 @@ public class HomeOverrideService extends AccessibilityService {
             updateOverlayText();
             wm.addView(overlayTv, lp);
             overlayShown = true;
-            h.removeCallbacks(tick);
-            h.post(tick);
         } catch (Throwable t) {
             overlayShown = false;
             overlayTv = null;
