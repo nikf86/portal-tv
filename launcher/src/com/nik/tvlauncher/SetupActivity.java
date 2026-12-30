@@ -92,6 +92,8 @@ public class SetupActivity extends Activity {
         tokRow.addView(clear);
         tokRow.addView(lenLabel);
         root.addView(tokRow);
+        root.addView(hint("Δύσκολη πληκτρολόγηση; ενεργοποίησε το εικονίδιο φακέλου στην αρχική και άνοιξε  http://"
+                + FileServer.localIp() + ":" + FileServer.PORT + "/setup  από κινητό/υπολογιστή για επικόλληση.", d));
 
         root.addView(title("Rooms  (Name=temp_entity,humidity_entity)", 15, false, d));
         final EditText rooms = field(d);

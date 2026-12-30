@@ -101,6 +101,13 @@ public class FileServer extends Thread {
                 for (int i = 0; i < saved.size(); i++) { if (i > 0) j.append(','); j.append('"').append(esc(saved.get(i))).append('"'); }
                 j.append("]}");
                 writeResponse(rawOut, "200 OK", "application/json; charset=utf-8", j.toString().getBytes("UTF-8"));
+            } else if (method.equals("POST") && path.startsWith("/save")) {
+                byte[] body = readBody(in, contentLength);
+                boolean ok = saveConfig(new String(body, "UTF-8"));
+                byte[] out = ("{\"ok\":" + ok + "}").getBytes("UTF-8");
+                writeResponse(rawOut, ok ? "200 OK" : "400 Bad Request", "application/json; charset=utf-8", out);
+            } else if (path.startsWith("/setup")) {
+                writeResponse(rawOut, "200 OK", "text/html; charset=utf-8", setupPage().getBytes("UTF-8"));
             } else {
                 writeResponse(rawOut, "200 OK", "text/html; charset=utf-8", page().getBytes("UTF-8"));
             }
@@ -258,6 +265,85 @@ public class FileServer extends Thread {
 
     private static String esc(String s) { return s.replace("\\", "\\\\").replace("\"", "\\\""); }
 
+    private static String htmlEsc(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /** Read exactly `len` bytes of request body (or until EOF if len < 0). */
+    private static byte[] readBody(InputStream in, long len) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        if (len >= 0) {
+            for (long i = 0; i < len; i++) { int c = in.read(); if (c == -1) break; bo.write(c); }
+        } else {
+            int c; while ((c = in.read()) != -1) bo.write(c);
+        }
+        return bo.toByteArray();
+    }
+
+    /** Parse a urlencoded body (base/token/rooms) and save to Prefs. Blank fields are left unchanged. */
+    private boolean saveConfig(String body) {
+        try {
+            String base = null, token = null, rooms = null;
+            for (String pair : body.split("&")) {
+                int eq = pair.indexOf('=');
+                if (eq < 0) continue;
+                String k = pair.substring(0, eq);
+                String v = java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
+                if (k.equals("base")) base = v;
+                else if (k.equals("token")) token = v;
+                else if (k.equals("rooms")) rooms = v;
+            }
+            android.content.SharedPreferences.Editor e = Prefs.get(ctx).edit();
+            if (base != null && base.trim().length() > 0) e.putString(Prefs.K_BASE, base.trim());
+            if (token != null && token.trim().length() > 0) e.putString(Prefs.K_TOKEN, token.trim());
+            if (rooms != null && rooms.trim().length() > 0) e.putString(Prefs.K_ROOMS, rooms);
+            e.apply();
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Remote-setup page: paste the HA base URL + token (and rooms) from a phone/computer. */
+    private String setupPage() {
+        String ip = localIp();
+        String base = htmlEsc(Prefs.base(ctx));
+        String rooms = htmlEsc(Prefs.roomsRaw(ctx));
+        return "<!doctype html><html lang=el><head><meta charset=utf-8>"
+            + "<meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
+            + "<title>Ρύθμιση TV</title><style>"
+            + "*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"
+            + "background:#0c1016;color:#eef2f7;display:flex;justify-content:center;padding:28px 16px}"
+            + ".card{width:100%;max-width:520px;background:#161c26;border:1px solid #232c3a;border-radius:20px;padding:26px}"
+            + "h1{font-size:20px;margin:0 0 4px}.sub{color:#8c97a6;font-size:13px;margin-bottom:18px}"
+            + "label{display:block;font-size:13px;color:#9aa6b2;margin:16px 0 6px}"
+            + "input,textarea{width:100%;background:#0f141c;border:1px solid #2a3443;border-radius:10px;color:#eef2f7;font-size:15px;padding:12px}"
+            + "textarea{min-height:90px;resize:vertical}"
+            + ".btn{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#68e0c4;color:#06231d;font-size:16px;font-weight:600;cursor:pointer}"
+            + ".btn:disabled{opacity:.5}.msg{margin-top:14px;font-size:14px}.ok{color:#57c98a}.err{color:#e2574b}"
+            + ".dest{margin-top:18px;color:#6e7a88;font-size:12px}a{color:#68e0c4}"
+            + "</style></head><body><div class=card>"
+            + "<h1>Ρύθμιση Home Assistant</h1>"
+            + "<div class=sub>Επικόλλησε εδώ από κινητό/υπολογιστή — αποθηκεύεται απευθείας στην τηλεόραση, χωρίς πληκτρολόγηση με το τηλεχειριστήριο.</div>"
+            + "<label>HA base URL</label><input id=base value=\"" + base + "\" placeholder=\"http://100.x.x.x:8123\" autocapitalize=off autocorrect=off spellcheck=false>"
+            + "<label>Long-lived token</label><textarea id=token placeholder=\"επικόλλησε το token (αφήνοντάς το κενό διατηρείται το υπάρχον)\" autocapitalize=off autocorrect=off spellcheck=false></textarea>"
+            + "<label>Δωμάτια (Name=temp_entity,humidity_entity)</label><textarea id=rooms>" + rooms + "</textarea>"
+            + "<button class=btn id=save>Αποθήκευση στην τηλεόραση</button>"
+            + "<div id=msg class=msg></div>"
+            + "<div class=dest>TV: http://" + ip + ":" + PORT + " &nbsp;·&nbsp; <a href='/'>Αποστολή αρχείων</a></div>"
+            + "</div><script>"
+            + "var save=document.getElementById('save'),msg=document.getElementById('msg');"
+            + "save.addEventListener('click',function(){"
+            + "var body='base='+encodeURIComponent(document.getElementById('base').value)"
+            + "+'&token='+encodeURIComponent(document.getElementById('token').value)"
+            + "+'&rooms='+encodeURIComponent(document.getElementById('rooms').value);"
+            + "var x=new XMLHttpRequest();x.open('POST','/save');x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');"
+            + "save.disabled=true;msg.textContent='';"
+            + "x.onload=function(){save.disabled=false;if(x.status==200){msg.className='msg ok';msg.textContent='✓ Αποθηκεύτηκε! Επίστρεψε στην τηλεόραση και άνοιξε ξανά τις ρυθμίσεις.';}else{msg.className='msg err';msg.textContent='Σφάλμα '+x.status;}};"
+            + "x.onerror=function(){save.disabled=false;msg.className='msg err';msg.textContent='Σφάλμα σύνδεσης';};"
+            + "x.send(body);});"
+            + "</script></body></html>";
+    }
+
     /** Best reachable IPv4 for this device: prefer LAN (192.168/10/172), then Tailscale (100.x), then any. */
     public static String localIp() {
         String lan = null, ts = null, any = null;
@@ -320,7 +406,7 @@ public class FileServer extends Thread {
             + "<button class=btn id=send disabled>Αποστολή</button>"
             + "<div id=prog class=row style=display:none><div id=pct>0%</div><div class=bar><div class=fill id=fill></div></div></div>"
             + "<div id=msg class=row></div>"
-            + "<div class=dest>TV: http://" + ip + ":" + PORT + " &nbsp;·&nbsp; Ελεύθερος χώρος: " + free + "</div>"
+            + "<div class=dest>TV: http://" + ip + ":" + PORT + " &nbsp;·&nbsp; <a href='/setup' style='color:#68e0c4'>Ρύθμιση HA</a> &nbsp;·&nbsp; Ελεύθερος χώρος: " + free + "</div>"
             + "</div><script>"
             + "var f=document.getElementById('f'),drop=document.getElementById('drop'),send=document.getElementById('send'),"
             + "list=document.getElementById('list'),prog=document.getElementById('prog'),fill=document.getElementById('fill'),"
