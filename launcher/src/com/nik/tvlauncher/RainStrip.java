@@ -4,17 +4,16 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.View;
 
-import java.util.Locale;
-
 /**
- * Minimal 8-hour rainfall-intensity outlook: one slim bar per hour, height = mm of rain,
- * scaled to the peak hour so light drizzle is still visible. Shows a quiet "no rain" line
- * when the next 8h are dry. Deliberately tiny and dependency-free.
+ * Minimal 8-hour rainfall-intensity outlook as a dotted bar graph: each hour is a column of
+ * dots filled from the bottom, height = mm of rain scaled to the peak hour (so light drizzle
+ * still reads). Unlit dots stay as a faint grid. Shows a quiet "no rain" line when dry.
  */
 public class RainStrip extends View {
+
+    private static final int ROWS = 6;   // dot positions per hour column
 
     private final double[] mm = new double[Weather.NH];
     private final String[] hr = new String[Weather.NH];
@@ -22,23 +21,18 @@ public class RainStrip extends View {
     private boolean anyRain = false;
     private double maxMM = 0;
 
-    private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lab = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
 
     public RainStrip(Context c) {
         super(c);
         d = c.getResources().getDisplayMetrics().density;
-        base.setColor(Color.parseColor("#2A3443"));
-        base.setStrokeWidth(Math.max(1f, d));
+        dim.setColor(Color.parseColor("#202A37"));   // faint grid
         lab.setColor(Color.parseColor("#6E7A88"));
         lab.setTextSize(9 * d);
         lab.setTextAlign(Paint.Align.CENTER);
-        val.setColor(Color.parseColor("#9FC9E6"));
-        val.setTextSize(9 * d);
-        val.setTextAlign(Paint.Align.CENTER);
     }
 
     public void setData(Weather w) {
@@ -52,8 +46,8 @@ public class RainStrip extends View {
             if (v > maxMM) maxMM = v;
             String l = (w != null) ? w.hLabel[i] : "";
             if (l == null || l.isEmpty()) hr[i] = "";
-            else if (l.startsWith("Τ")) hr[i] = "τώρα";              // "Τώρα"
-            else hr[i] = (l.length() >= 2) ? l.substring(0, 2) : l;  // "HH" from "HH:MM"
+            else if (l.startsWith("Τ")) hr[i] = "τώρα";
+            else hr[i] = (l.length() >= 2) ? l.substring(0, 2) : l;
         }
         hasData = (w != null);
         invalidate();
@@ -65,16 +59,11 @@ public class RainStrip extends View {
         setMeasuredDimension(wd, Math.round(66 * d));
     }
 
-    private static String fmtMM(double v) {
-        if (v >= 10) return String.valueOf(Math.round(v));
-        return String.format(Locale.US, "%.1f", v);
-    }
-
     @Override
     protected void onDraw(Canvas cv) {
         int w = getWidth(), h = getHeight();
         if (w == 0) return;
-        float labelH = 14 * d, topPad = 11 * d;
+        float labelH = 14 * d, topPad = 6 * d;
         float baseY = h - labelH;
         float topY = topPad;
 
@@ -89,24 +78,23 @@ public class RainStrip extends View {
 
         int n = Weather.NH;
         float slot = (float) w / n;
-        float bw = Math.min(slot * 0.42f, 10 * d);
         float span = baseY - topY;
+        float rowH = span / ROWS;
+        float rDot = Math.min(rowH * 0.34f, 3f * d);
         double scale = Math.max(maxMM, 2.0);   // floor so light rain still reads
-
-        cv.drawLine(0, baseY, w, baseY, base);  // baseline
 
         for (int i = 0; i < n; i++) {
             float cx = slot * (i + 0.5f);
             double v = mm[i];
             float frac = (float) Math.min(1.0, v / scale);
-            float bh = span * frac;
-            float top = baseY - Math.max(bh, v >= 0.1 ? 2 * d : 0);
-            int alpha = 70 + Math.round(frac * 150);   // 70..220
-            bar.setColor(Color.argb(alpha, 0x6F, 0xC0, 0xE6));
-            RectF r = new RectF(cx - bw / 2f, top, cx + bw / 2f, baseY);
-            float rad = Math.min(bw / 2f, 4 * d);
-            cv.drawRoundRect(r, rad, rad, bar);
-            if (v >= 0.3) cv.drawText(fmtMM(v), cx, top - 3 * d, val);   // mm on notable hours
+            int lit = (int) Math.ceil(frac * ROWS);
+            if (v >= 0.1 && lit < 1) lit = 1;
+            int alpha = 110 + Math.round(frac * 145);   // brighter with intensity
+            dot.setColor(Color.argb(alpha, 0x6F, 0xC0, 0xE6));
+            for (int r = 0; r < ROWS; r++) {
+                float cy = baseY - (r + 0.5f) * rowH;
+                cv.drawCircle(cx, cy, rDot, r < lit ? dot : dim);
+            }
             if (i % 2 == 0 && hr[i] != null && !hr[i].isEmpty())
                 cv.drawText(hr[i], cx, h - 3 * d, lab);
         }
