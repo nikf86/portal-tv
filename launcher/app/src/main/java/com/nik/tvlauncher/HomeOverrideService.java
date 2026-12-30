@@ -36,6 +36,12 @@ public class HomeOverrideService extends AccessibilityService {
 
     private java.util.Set<String> launchables;
 
+    static final String SYNO_PKG = "com.synology.projectkailash";
+    private static volatile long synoReqAt = 0L;
+    public static void requestSynoOpen() { synoReqAt = SystemClock.elapsedRealtime(); }
+    private boolean synoNavActive = false;
+    private long synoNavDeadline = 0L;
+
     private static String watchKey(String p) {
         if (p == null) return null;
         if (p.equals("com.disney.disneyplus")) return "disney";
@@ -126,6 +132,8 @@ public class HomeOverrideService extends AccessibilityService {
         if (pkg == null) return;
         String p = pkg.toString();
 
+        maybeStartSynoNav(p);
+
         if (Prefs.watchTimer(this)) {
             String key = watchKey(p);
             if (key != null) {
@@ -149,6 +157,101 @@ public class HomeOverrideService extends AccessibilityService {
         if (now - lastRedirect < 1200L) return;
         lastRedirect = now;
         launchSelf();
+    }
+
+    private void maybeStartSynoNav(String p) {
+        if (!SYNO_PKG.equals(p)) return;
+        if (synoReqAt == 0L) return;
+        if (SystemClock.elapsedRealtime() - synoReqAt > 30000L) { synoReqAt = 0L; return; }
+        if (synoNavActive) return;
+        synoReqAt = 0L;
+        synoNavActive = true;
+        synoNavDeadline = SystemClock.elapsedRealtime() + 20000L;
+        h.removeCallbacks(synoNav);
+        h.postDelayed(synoNav, 1200L);
+    }
+
+    private final Runnable synoNav = new Runnable() {
+        @Override public void run() {
+            if (!synoNavActive) return;
+            if (SystemClock.elapsedRealtime() > synoNavDeadline) { synoNavActive = false; return; }
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) { h.postDelayed(this, 700L); return; }
+            String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            if (!SYNO_PKG.equals(pkg)) { recycle(root); synoNavActive = false; return; }
+            try {
+                if (present(root, "Shared by")) { synoNavActive = false; recycle(root); return; }
+                if (present(root, "Shared With")) clickByText(root, "Family");
+                else if (!clickByText(root, "Sharing")) focusByText(root, "Sharing");
+            } catch (Throwable ignored) { }
+            recycle(root);
+            h.postDelayed(this, 900L);
+        }
+    };
+
+    private static void recycle(android.view.accessibility.AccessibilityNodeInfo n) {
+        try { if (n != null) n.recycle(); } catch (Throwable ignored) { }
+    }
+
+    private boolean present(android.view.accessibility.AccessibilityNodeInfo root, String s) {
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(s);
+        boolean found = l != null && !l.isEmpty();
+        if (l != null) for (android.view.accessibility.AccessibilityNodeInfo n : l) recycle(n);
+        return found;
+    }
+
+    private boolean clickByText(android.view.accessibility.AccessibilityNodeInfo root, String s) {
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(s);
+        boolean clicked = false;
+        if (l != null)
+            for (android.view.accessibility.AccessibilityNodeInfo n : l) {
+                if (!clicked) clicked = clickSelfOrAncestor(n);
+                else recycle(n);
+            }
+        return clicked;
+    }
+
+    private boolean clickSelfOrAncestor(android.view.accessibility.AccessibilityNodeInfo node) {
+        android.view.accessibility.AccessibilityNodeInfo t = node;
+        for (int i = 0; i < 6 && t != null; i++) {
+            boolean ok = false;
+            try { ok = t.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); } catch (Throwable ignored) { }
+            android.view.accessibility.AccessibilityNodeInfo par = null;
+            try { par = t.getParent(); } catch (Throwable ignored) { }
+            recycle(t);
+            if (ok) { recycle(par); return true; }
+            t = par;
+        }
+        return false;
+    }
+
+    private void focusByText(android.view.accessibility.AccessibilityNodeInfo root, String s) {
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(s);
+        if (l == null) return;
+        boolean done = false;
+        for (android.view.accessibility.AccessibilityNodeInfo n : l) {
+            if (!done) done = focusSelfOrAncestor(n);
+            else recycle(n);
+        }
+    }
+
+    private boolean focusSelfOrAncestor(android.view.accessibility.AccessibilityNodeInfo node) {
+        android.view.accessibility.AccessibilityNodeInfo t = node;
+        for (int i = 0; i < 6 && t != null; i++) {
+            boolean foc = false;
+            try { foc = t.isFocusable(); } catch (Throwable ignored) { }
+            if (foc) {
+                try { t.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS); } catch (Throwable ignored) { }
+                try { t.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS); } catch (Throwable ignored) { }
+                recycle(t);
+                return true;
+            }
+            android.view.accessibility.AccessibilityNodeInfo par = null;
+            try { par = t.getParent(); } catch (Throwable ignored) { }
+            recycle(t);
+            t = par;
+        }
+        return false;
     }
 
     private void startSession(String key) {

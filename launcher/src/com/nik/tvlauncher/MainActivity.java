@@ -594,11 +594,41 @@ public class MainActivity extends Activity {
         return sv;
     }
 
+    static final String SYNO_PKG = "com.synology.projectkailash";
+
     private void rebuildAppRow() {
         appRow.removeAllViews();
-        for (AppItem a : visibleApps()) appRow.addView(appTile(a));
+        boolean added = false;
+        for (AppItem a : visibleApps()) {
+            appRow.addView(appTile(a));
+            if (!added && SYNO_PKG.equals(a.pkg) && movingPkg == null) { appRow.addView(albumTile()); added = true; }
+        }
+        if (!added && movingPkg == null && isInstalled(SYNO_PKG)) appRow.addView(albumTile());
         appRow.addView(addTile());
         if (movingPkg != null) ui.post(() -> focusAppTile(movingPkg));
+    }
+
+    private boolean isInstalled(String pkg) {
+        try { getPackageManager().getApplicationInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    private View albumTile() {
+        Drawable ic = null;
+        try { ic = getPackageManager().getApplicationIcon(SYNO_PKG); } catch (Exception e) { }
+        View cell = circleCell(ic, R.drawable.ic_launcher, Color.parseColor("#2233405A"), "Family Photos", false, "familyalbum");
+        cell.setOnClickListener(v -> openFamilyAlbum());
+        return cell;
+    }
+
+    private void openFamilyAlbum() {
+        try {
+            HomeOverrideService.requestSynoOpen();
+            Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(SYNO_PKG);
+            if (i == null) i = getPackageManager().getLaunchIntentForPackage(SYNO_PKG);
+            if (i == null) { toast("Synology Photos not installed"); return; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { toast("Can't open Synology Photos"); }
     }
 
     private void focusAppTile(String pkg) {
