@@ -133,7 +133,7 @@ public class SetupActivity extends Activity {
         root.addView(hint("Χρειάζεται ενεργοποίηση της υπηρεσίας στις Ρυθμίσεις → Προσβασιμότητα → My Launcher. Δεν απενεργοποιεί το εργοστασιακό launcher.", d));
 
         final CheckBox watchTimer = new CheckBox(this);
-        watchTimer.setText("Χρονόμετρο παρακολούθησης (Disney+/YouTube)");
+        watchTimer.setText("Καταγραφή χρόνου παρακολούθησης (Disney+/YouTube)");
         watchTimer.setTextColor(Color.parseColor("#C8D1DE"));
         watchTimer.setTextSize(14);
         watchTimer.setChecked(Prefs.watchTimer(this));
@@ -142,7 +142,7 @@ public class SetupActivity extends Activity {
         wlp.topMargin = (int) (6 * d);
         watchTimer.setLayoutParams(wlp);
         root.addView(watchTimer);
-        root.addView(hint("Εμφανίζει χρόνο που μετράει προς τα πάνω, κάτω δεξιά, όσο παίζει Disney+ ή YouTube. Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
+        root.addView(hint("Αθροίζει τον ημερήσιο χρόνο σε Disney+ και YouTube και τον δείχνει στο launcher (μηδενίζεται κάθε μέρα). Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
 
         Button accBtn = new Button(this);
         accBtn.setText("Άνοιγμα ρυθμίσεων προσβασιμότητας");

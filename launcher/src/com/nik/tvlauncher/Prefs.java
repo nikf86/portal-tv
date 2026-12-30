@@ -83,10 +83,27 @@ public class Prefs {
     public static boolean homeOverride(Context c) { return get(c).getBoolean(K_HOME_OVERRIDE, false); }
     public static void setHomeOverride(Context c, boolean v) { get(c).edit().putBoolean(K_HOME_OVERRIDE, v).apply(); }
 
-    // Watch stopwatch: count-up elapsed-time overlay while Disney+/YouTube is in the foreground.
+    // Watch-time tracking: accumulate daily foreground time per app; shown in the launcher.
     public static final String K_WATCH_TIMER = "watch_timer";
     public static boolean watchTimer(Context c) { return get(c).getBoolean(K_WATCH_TIMER, true); }
     public static void setWatchTimer(Context c, boolean v) { get(c).edit().putBoolean(K_WATCH_TIMER, v).apply(); }
+
+    /** Today's key, e.g. "wt_20261230_youtube". Rolls over at local midnight by itself. */
+    private static String watchKeyFor(String app) {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        String day = String.format(java.util.Locale.US, "%04d%02d%02d",
+                cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1,
+                cal.get(java.util.Calendar.DAY_OF_MONTH));
+        return "wt_" + day + "_" + app;
+    }
+    public static void watchAdd(Context c, String app, long seconds) {
+        if (seconds <= 0) return;
+        String k = watchKeyFor(app);
+        get(c).edit().putLong(k, get(c).getLong(k, 0L) + seconds).apply();
+    }
+    public static long watchToday(Context c, String app) {
+        return get(c).getLong(watchKeyFor(app), 0L);
+    }
     public static String token(Context c) { return get(c).getString(K_TOKEN, ""); }
     public static String roomsRaw(Context c) {
         String s = get(c).getString(K_ROOMS, DEFAULT_ROOMS);

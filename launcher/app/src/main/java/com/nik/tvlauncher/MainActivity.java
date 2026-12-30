@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private static final int ST_NEUTRAL = 0, ST_GREEN = 1, ST_ORANGE = 2, ST_RED = 3;
     private final Locale EL = new Locale("el");
 
-    private TextView clockTv, dateTv;
+    private TextView clockTv, dateTv, watchTv;
     private ImageButton audioBtn, netBtn, tsBtn, speedBtn, settingsBtn, filesBtn;
     private LinearLayout filePill;
     private FileServer fileServer;
@@ -104,6 +104,14 @@ public class MainActivity extends Activity {
 
         root.addView(sectionLabel("Εφαρμογές", dp(16)));
         root.addView(buildAppRail());
+
+        watchTv = text("", 12, "#6E7A88", false);
+        watchTv.setGravity(Gravity.END);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = dp(10);
+        watchTv.setLayoutParams(wlp);
+        root.addView(watchTv);
 
         setContentView(root);
 
@@ -828,7 +836,25 @@ public class MainActivity extends Activity {
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
         ensureTailscale();  // nudge the VPN up so HA is reachable while the launcher is active
+        updateWatchTimes();
         startLoops();       // immediate refresh + (re)start periodic updates
+    }
+
+    /** Today's per-app watch time, shown as a subtle footer (resets daily on its own). */
+    private void updateWatchTimes() {
+        if (watchTv == null) return;
+        if (!Prefs.watchTimer(this)) { watchTv.setVisibility(View.GONE); return; }
+        long d = Prefs.watchToday(this, "disney");
+        long y = Prefs.watchToday(this, "youtube");
+        watchTv.setVisibility(View.VISIBLE);
+        watchTv.setText("Παρακολούθηση σήμερα — Disney+ " + fmtWatch(d) + "  ·  YouTube " + fmtWatch(y));
+    }
+
+    private String fmtWatch(long sec) {
+        long h = sec / 3600, m = (sec % 3600) / 60;
+        if (h > 0) return h + "ω " + m + "′";
+        if (m > 0) return m + "′";
+        return "0′";
     }
 
     private long lastTsNudge = 0L;
