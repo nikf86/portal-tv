@@ -8,8 +8,8 @@ android {
         applicationId 'com.nik.tvlauncher'
         minSdk 21
         targetSdk 34
-        versionCode 38
-        versionName '4.11.3'
+        versionCode 39
+        versionName '4.11.4'
     }
 
     buildTypes {

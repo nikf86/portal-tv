@@ -475,19 +475,25 @@ public class MainActivity extends Activity {
 
     private LinearLayout roomTile(HaClient.Room room, int tint) {
         LinearLayout t = glassTile();
-        t.addView(circleBadge(dp(40), tint, R.drawable.ic_temp));
-        LinearLayout sp = new LinearLayout(this);
-        t.addView(sp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        t.addView(text(room.name, 13, "#8C97A6", false));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.addView(circleBadge(dp(30), tint, R.drawable.ic_temp));
+        TextView nameTv = text(room.name, 12, "#8C97A6", false);
+        nameTv.setSingleLine(true);
+        nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = dp(7);
+        nameTv.setLayoutParams(nlp);
+        t.addView(nameTv);
         LinearLayout tr = new LinearLayout(this); tr.setOrientation(LinearLayout.HORIZONTAL);
         tr.setGravity(Gravity.CENTER_VERTICAL);
-        tr.addView(text(room.ok ? room.temp : "–", 20, "#ECEFF3", true));
-        TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
+        tr.addView(text(room.ok ? room.temp : "–", 18, "#ECEFF3", true));
+        TextView h = text("  " + room.hum, 11, "#6FC0E6", false);
         tr.addView(h);
         t.addView(tr);
         t.setFocusable(false); t.setClickable(false);
         t.setBackgroundResource(R.drawable.room_tile_bg);
-        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        t.setPadding(dp(14), dp(9), dp(14), dp(9));
         return t;
     }
 
