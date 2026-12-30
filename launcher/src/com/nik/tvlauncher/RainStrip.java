@@ -29,7 +29,7 @@ public class RainStrip extends View {
         d = c.getResources().getDisplayMetrics().density;
         dot.setColor(Color.parseColor("#7FD0F2"));
         hot.setColor(Color.parseColor("#F2574B"));
-        dim.setColor(Color.parseColor("#3A4A5E"));
+        dim.setColor(Color.argb(70, 0x9F, 0xC9, 0xE6));   // faint/transparent blue (no-rain hours)
         lab.setColor(Color.parseColor("#9AA6B2"));
         lab.setTextSize(10 * d);
         lab.setTextAlign(Paint.Align.CENTER);
@@ -75,10 +75,6 @@ public class RainStrip extends View {
 
         if (!hasData) {
             cv.drawText("Βροχή 8ω — φόρτωση…", 0, h / 2f + 4 * d, msg);
-            return;
-        }
-        if (!anyRain) {
-            cv.drawText("Δεν αναμένεται βροχή τις επόμενες 8 ώρες.", 0, h / 2f + 4 * d, msg);
             return;
         }
 
