@@ -409,18 +409,11 @@ public class MainActivity extends Activity {
     private View buildRoomsCol() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout hdr = new LinearLayout(this);
-        hdr.setOrientation(LinearLayout.HORIZONTAL);
-        hdr.setGravity(Gravity.CENTER_VERTICAL);
-        hdr.addView(sectionLabel("Δωμάτια", 0),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        roomStatusTv = text("", 11, "#8A94A6", false);
-        hdr.addView(roomStatusTv);
-        c.addView(hdr);
+        roomStatusTv = null;   // no header/status — tiles start at the top
         roomsGrid = new LinearLayout(this);
         roomsGrid.setOrientation(LinearLayout.VERTICAL);
         c.addView(roomsGrid, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return c;
     }
 
@@ -477,18 +470,27 @@ public class MainActivity extends Activity {
         nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.topMargin = dp(7);
+        nlp.topMargin = dp(6);
         nameTv.setLayoutParams(nlp);
         t.addView(nameTv);
-        LinearLayout tr = new LinearLayout(this); tr.setOrientation(LinearLayout.HORIZONTAL);
-        tr.setGravity(Gravity.CENTER_VERTICAL);
-        tr.addView(text(room.ok ? room.temp : "–", 18, "#ECEFF3", true));
-        TextView h = text("  " + room.hum, 11, "#6FC0E6", false);
-        tr.addView(h);
-        t.addView(tr);
+
+        TextView tempTv = text(room.ok ? room.temp : "–", 20, "#ECEFF3", true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(3);
+        tempTv.setLayoutParams(tlp);
+        t.addView(tempTv);
+
+        TextView h = text("Υγρασία " + room.hum, 14, "#6FC0E6", false);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(2);
+        h.setLayoutParams(hlp);
+        t.addView(h);
+
         t.setFocusable(false); t.setClickable(false);
         t.setBackgroundResource(R.drawable.room_tile_bg);
-        t.setPadding(dp(14), dp(9), dp(14), dp(9));
+        t.setPadding(dp(14), dp(10), dp(14), dp(10));
         return t;
     }
 
