@@ -459,12 +459,12 @@ public class MainActivity extends Activity {
     private LinearLayout roomTile(HaClient.Room room, int tint) {
         LinearLayout t = glassTile();
         t.addView(circleBadge(dp(26), tint, R.drawable.ic_temp));
-        TextView nameTv = text(room.name, 12, "#8C97A6", false);
+        TextView nameTv = text(room.name, 14, "#9BA7B6", true);
         nameTv.setSingleLine(true);
         nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.topMargin = dp(5);
+        nlp.topMargin = dp(4);
         nameTv.setLayoutParams(nlp);
         t.addView(nameTv);
 
