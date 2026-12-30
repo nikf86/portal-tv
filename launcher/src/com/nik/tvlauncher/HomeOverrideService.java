@@ -34,6 +34,8 @@ public class HomeOverrideService extends AccessibilityService {
     private TextView overlayTv;
     private boolean overlayShown = false;
 
+    private java.util.Set<String> launchables;
+
     private static String watchKey(String p) {
         if (p == null) return null;
         if (p.equals("com.disney.disneyplus")) return "disney";
@@ -54,6 +56,41 @@ public class HomeOverrideService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        buildLaunchables();
+    }
+
+    private void buildLaunchables() {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            String[] cats = {Intent.CATEGORY_LAUNCHER, "android.intent.category.LEANBACK_LAUNCHER"};
+            for (String cat : cats) {
+                Intent in = new Intent(Intent.ACTION_MAIN);
+                in.addCategory(cat);
+                for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(in, 0))
+                    if (ri.activityInfo != null) set.add(ri.activityInfo.packageName);
+            }
+        } catch (Throwable ignored) {
+        }
+        launchables = set;
+    }
+
+    private boolean isStock(String p) {
+        for (String s : STOCK) if (s.equals(p)) return true;
+        return false;
+    }
+
+    private boolean isLaunchable(String p) {
+        if (launchables == null) buildLaunchables();
+        return launchables != null && launchables.contains(p);
+    }
+
+    private boolean leavingToOtherApp(String p) {
+        if (p.equals("com.android.systemui") || p.equals("android") || p.contains("inputmethod"))
+            return false;
+        if (p.equals(getPackageName())) return true;
+        if (isStock(p)) return true;
+        return isLaunchable(p);
     }
 
     @Override
@@ -70,7 +107,7 @@ public class HomeOverrideService extends AccessibilityService {
             if (key != null) {
                 if (curApp == null) { startSession(key); }
                 else if (!curApp.equals(key)) { flushAndClear(); startSession(key); }
-            } else if (!isTransient(p)) {
+            } else if (leavingToOtherApp(p)) {
                 flushAndClear();
             }
         } else {
