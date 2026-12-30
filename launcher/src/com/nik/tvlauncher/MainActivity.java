@@ -327,14 +327,13 @@ public class MainActivity extends Activity {
 
     private View buildWeather() {
         LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.HORIZONTAL);
-        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setOrientation(LinearLayout.VERTICAL);
         c.setBackgroundResource(R.drawable.glass_card);
         c.setPadding(dp(20), dp(16), dp(20), dp(16));
 
-        // left: weather info
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
+        // top row: temperature (left) + rain dot graph (right, aligned to the top)
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
 
         LinearLayout wtop = new LinearLayout(this);
         wtop.setOrientation(LinearLayout.HORIZONTAL);
@@ -349,21 +348,8 @@ public class MainActivity extends Activity {
         wt.addView(wCond = text("Φόρτωση…", 14, "#AEB8C6", false));
         wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 11, "#7C8798", false));
         wtop.addView(wt);
-        left.addView(wtop);
+        topRow.addView(wtop, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
 
-        LinearLayout stats = new LinearLayout(this);
-        stats.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(10);
-        stats.setLayoutParams(slp);
-        wRain = statChip(stats, R.drawable.ic_droplet, "Βροχή", "–");
-        wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
-        wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
-        left.addView(stats);
-        c.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f));
-
-        // right: rain dot graph (title on top, dot columns below)
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.addView(text("Βροχή · 8ω (mm)", 11, "#7C8798", false));
@@ -376,7 +362,20 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         rightLp.leftMargin = dp(16);
-        c.addView(right, rightLp);
+        topRow.addView(right, rightLp);
+        c.addView(topRow);
+
+        // stat chips span the FULL card width below (so they aren't cropped)
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(12);
+        stats.setLayoutParams(slp);
+        wRain = statChip(stats, R.drawable.ic_droplet, "Βροχή", "–");
+        wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
+        wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
+        c.addView(stats);
         return c;
     }
 
