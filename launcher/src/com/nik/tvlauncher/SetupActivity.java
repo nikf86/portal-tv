@@ -142,6 +142,18 @@ public class SetupActivity extends Activity {
         root.addView(watchTimer);
         root.addView(hint("Αθροίζει τον ημερήσιο χρόνο σε Disney+ και YouTube και τον δείχνει στο launcher (μηδενίζεται κάθε μέρα). Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
 
+        final CheckBox watchOverlay = new CheckBox(this);
+        watchOverlay.setText("Εμφάνιση χρόνου πάνω από τις εφαρμογές");
+        watchOverlay.setTextColor(Color.parseColor("#C8D1DE"));
+        watchOverlay.setTextSize(14);
+        watchOverlay.setChecked(Prefs.watchOverlay(this));
+        LinearLayout.LayoutParams wolp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wolp.topMargin = (int) (6 * d);
+        watchOverlay.setLayoutParams(wolp);
+        root.addView(watchOverlay);
+        root.addView(hint("Δείχνει τον συνολικό χρόνο πάνω δεξιά σε κάθε εφαρμογή (όχι στο launcher). Στο Disney+ ίσως κρυφτεί κατά την αναπαραγωγή — όριο του συστήματος.", d));
+
         Button resetWatch = new Button(this);
         resetWatch.setText("Μηδενισμός χρόνου παρακολούθησης");
         LinearLayout.LayoutParams rwlp = new LinearLayout.LayoutParams(
@@ -221,6 +233,7 @@ public class SetupActivity extends Activity {
                 e.putBoolean(Prefs.K_LITE, lite.isChecked());
                 e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
                 e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());
+                e.putBoolean(Prefs.K_WATCH_OVERLAY, watchOverlay.isChecked());
                 e.apply();
                 Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
                 finish();

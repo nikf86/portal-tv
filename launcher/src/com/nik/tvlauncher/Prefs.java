@@ -97,6 +97,17 @@ public class Prefs {
     public static long watchToday(Context c, String app) {
         return get(c).getLong(watchKeyFor(app), 0L);
     }
+
+    public static final String K_WATCH_OVERLAY = "watch_overlay";
+    public static boolean watchOverlay(Context c) { return get(c).getBoolean(K_WATCH_OVERLAY, true); }
+    public static void setWatchOverlay(Context c, boolean v) { get(c).edit().putBoolean(K_WATCH_OVERLAY, v).apply(); }
+
+    public static String fmtWatch(long sec) {
+        long h = sec / 3600, m = (sec % 3600) / 60;
+        if (h > 0) return h + "ω " + m + "λ";
+        if (m > 0) return m + "λ";
+        return "0λ";
+    }
     public static void watchReset(Context c) {
         get(c).edit().remove(watchKeyFor("disney")).remove(watchKeyFor("youtube")).apply();
     }

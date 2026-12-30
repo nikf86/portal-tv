@@ -2,10 +2,18 @@ package com.nik.tvlauncher;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.widget.TextView;
 
 public class HomeOverrideService extends AccessibilityService {
 
@@ -22,6 +30,10 @@ public class HomeOverrideService extends AccessibilityService {
     private long lastFlush = 0L;
     private final Handler h = new Handler(Looper.getMainLooper());
 
+    private WindowManager wm;
+    private TextView overlayTv;
+    private boolean overlayShown = false;
+
     private static String watchKey(String p) {
         if (p == null) return null;
         if (p.equals("com.disney.disneyplus")) return "disney";
@@ -31,11 +43,18 @@ public class HomeOverrideService extends AccessibilityService {
         return null;
     }
 
-    private final Runnable flushTick = new Runnable() {
+    private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (curApp != null) { flush(); h.postDelayed(this, 20000L); }
+            if (curApp != null) flush();
+            if (overlayShown) updateOverlayText();
+            if (curApp != null || overlayShown) h.postDelayed(this, 15000L);
         }
     };
+
+    @Override
+    protected void onServiceConnected() {
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -58,6 +77,8 @@ public class HomeOverrideService extends AccessibilityService {
             flushAndClear();
         }
 
+        updateOverlayFor(p);
+
         if (!Prefs.homeOverride(this)) return;
         if (getPackageName().equals(p)) return;
         boolean stock = false;
@@ -72,8 +93,8 @@ public class HomeOverrideService extends AccessibilityService {
     private void startSession(String key) {
         curApp = key;
         lastFlush = SystemClock.elapsedRealtime();
-        h.removeCallbacks(flushTick);
-        h.postDelayed(flushTick, 20000L);
+        h.removeCallbacks(tick);
+        h.postDelayed(tick, 15000L);
     }
 
     private void flush() {
@@ -86,7 +107,6 @@ public class HomeOverrideService extends AccessibilityService {
     private void flushAndClear() {
         flush();
         curApp = null;
-        h.removeCallbacks(flushTick);
     }
 
     private boolean isTransient(String p) {
@@ -94,6 +114,74 @@ public class HomeOverrideService extends AccessibilityService {
                 || p.equals("com.android.systemui")
                 || p.equals("android")
                 || p.contains("inputmethod");
+    }
+
+    private void updateOverlayFor(String p) {
+        if (!Prefs.watchOverlay(this)) { hideOverlay(); return; }
+        if (getPackageName().equals(p)) { hideOverlay(); return; }
+        if (isTransient(p)) return;
+        showOverlay();
+    }
+
+    private void showOverlay() {
+        if (overlayShown) { updateOverlayText(); return; }
+        if (wm == null) return;
+        try {
+            overlayTv = new TextView(this);
+            overlayTv.setTextColor(Color.parseColor("#F2F5F8"));
+            overlayTv.setTextSize(12);
+            int padH = dp(10), padV = dp(5);
+            overlayTv.setPadding(padH, padV, padH, padV);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#A6000000"));
+            bg.setCornerRadius(dp(9));
+            overlayTv.setBackground(bg);
+            overlayTv.setAlpha(0.9f);
+
+            int type = (Build.VERSION.SDK_INT >= 22)
+                    ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.END;
+            lp.x = dp(24);
+            lp.y = dp(16);
+
+            updateOverlayText();
+            wm.addView(overlayTv, lp);
+            overlayShown = true;
+            h.removeCallbacks(tick);
+            h.post(tick);
+        } catch (Throwable t) {
+            overlayShown = false;
+            overlayTv = null;
+        }
+    }
+
+    private void updateOverlayText() {
+        if (overlayTv == null) return;
+        long total = Prefs.watchToday(this, "disney") + Prefs.watchToday(this, "youtube");
+        overlayTv.setText("Disney&Youtube: " + Prefs.fmtWatch(total));
+    }
+
+    private void hideOverlay() {
+        if (!overlayShown) return;
+        overlayShown = false;
+        try {
+            if (wm != null && overlayTv != null) wm.removeView(overlayTv);
+        } catch (Throwable ignored) {
+        }
+        overlayTv = null;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     private void launchSelf() {
@@ -114,12 +202,14 @@ public class HomeOverrideService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         flushAndClear();
+        hideOverlay();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
         flushAndClear();
+        hideOverlay();
         super.onDestroy();
     }
 }
