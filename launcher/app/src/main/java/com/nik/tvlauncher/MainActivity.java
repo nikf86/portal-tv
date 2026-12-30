@@ -463,34 +463,34 @@ public class MainActivity extends Activity {
 
     private LinearLayout roomTile(HaClient.Room room, int tint) {
         LinearLayout t = glassTile();
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.addView(circleBadge(dp(30), tint, R.drawable.ic_temp));
+        t.addView(circleBadge(dp(26), tint, R.drawable.ic_temp));
         TextView nameTv = text(room.name, 12, "#8C97A6", false);
         nameTv.setSingleLine(true);
         nameTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.topMargin = dp(6);
+        nlp.topMargin = dp(5);
         nameTv.setLayoutParams(nlp);
         t.addView(nameTv);
 
-        TextView tempTv = text(room.ok ? room.temp : "–", 20, "#ECEFF3", true);
+        TextView tempTv = text(room.ok ? room.temp : "–", 19, "#ECEFF3", true);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = dp(3);
+        tlp.topMargin = dp(2);
         tempTv.setLayoutParams(tlp);
         t.addView(tempTv);
 
         TextView h = text("Υγρασία " + room.hum, 14, "#6FC0E6", false);
+        h.setSingleLine(true);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.topMargin = dp(2);
+        hlp.topMargin = dp(1);
         h.setLayoutParams(hlp);
         t.addView(h);
 
         t.setFocusable(false); t.setClickable(false);
         t.setBackgroundResource(R.drawable.room_tile_bg);
-        t.setPadding(dp(14), dp(10), dp(14), dp(10));
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
         return t;
     }
 
