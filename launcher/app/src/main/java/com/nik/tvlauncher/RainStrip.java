@@ -6,14 +6,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.View;
 
-/**
- * Minimal 8-hour rainfall-intensity outlook as a dotted bar graph: each hour is a column of
- * dots filled from the bottom, height = mm of rain scaled to the peak hour (so light drizzle
- * still reads). Unlit dots stay as a faint grid. Shows a quiet "no rain" line when dry.
- */
 public class RainStrip extends View {
 
-    private static final int ROWS = 6;   // dot positions per hour column
+    private static final int ROWS = 6;
 
     private final double[] mm = new double[Weather.NH];
     private final String[] hr = new String[Weather.NH];
@@ -29,7 +24,7 @@ public class RainStrip extends View {
     public RainStrip(Context c) {
         super(c);
         d = c.getResources().getDisplayMetrics().density;
-        dim.setColor(Color.parseColor("#202A37"));   // faint grid
+        dim.setColor(Color.parseColor("#202A37"));
         lab.setColor(Color.parseColor("#6E7A88"));
         lab.setTextSize(9 * d);
         lab.setTextAlign(Paint.Align.CENTER);
@@ -71,7 +66,7 @@ public class RainStrip extends View {
             Paint msg = new Paint(Paint.ANTI_ALIAS_FLAG);
             msg.setColor(Color.parseColor("#6E7A88"));
             msg.setTextSize(11 * d);
-            String t = hasData ? "Χωρίς βροχή τις επόμενες 8 ώρες" : "Βροχή 8ω — φόρτωση…";
+            String t = hasData ? "Δεν αναμένεται βροχή τις επόμενες 8 ώρες." : "Βροχή 8ω — φόρτωση…";
             cv.drawText(t, 0, h / 2f + 4 * d, msg);
             return;
         }
@@ -81,7 +76,7 @@ public class RainStrip extends View {
         float span = baseY - topY;
         float rowH = span / ROWS;
         float rDot = Math.min(rowH * 0.34f, 3f * d);
-        double scale = Math.max(maxMM, 2.0);   // floor so light rain still reads
+        double scale = Math.max(maxMM, 2.0);
 
         for (int i = 0; i < n; i++) {
             float cx = slot * (i + 0.5f);
@@ -89,7 +84,7 @@ public class RainStrip extends View {
             float frac = (float) Math.min(1.0, v / scale);
             int lit = (int) Math.ceil(frac * ROWS);
             if (v >= 0.1 && lit < 1) lit = 1;
-            int alpha = 110 + Math.round(frac * 145);   // brighter with intensity
+            int alpha = 110 + Math.round(frac * 145);
             dot.setColor(Color.argb(alpha, 0x6F, 0xC0, 0xE6));
             for (int r = 0; r < ROWS; r++) {
                 float cy = baseY - (r + 0.5f) * rowH;

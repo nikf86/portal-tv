@@ -8,9 +8,8 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** Live weather for Chania Airport (Chorafakia) from Open-Meteo. No API key. */
 public class Weather {
-    public static final int NH = 8;   // hourly points for the graph
+    public static final int NH = 8;
 
     public double tempNow, hi, lo, windKmh, gustKmh, rainMm;
     public int code, precipProb, windDeg;
@@ -94,7 +93,6 @@ public class Weather {
         return w;
     }
 
-    /** WMO weather code -> short Greek label. */
     public static String label(int code) {
         if (code == 0) return "Αίθριος";
         if (code == 1) return "Σχεδόν αίθριος";

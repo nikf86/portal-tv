@@ -20,10 +20,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Minimal, resource-light file browser (plain java.io.File listing, text rows, no thumbnails).
- * Starts in Downloads; D-pad friendly for TV.
- */
 public class FilesActivity extends Activity {
 
     private float d;

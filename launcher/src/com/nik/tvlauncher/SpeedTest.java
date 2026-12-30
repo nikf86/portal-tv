@@ -7,7 +7,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lightweight speed test via Cloudflare's speed endpoint. Returns Mbps + latency/jitter in ms. */
 public class SpeedTest {
 
     public static class Result {
@@ -17,7 +16,7 @@ public class SpeedTest {
 
     private static final String DOWN = "https://speed.cloudflare.com/__down?bytes=";
     private static final String UP = "https://speed.cloudflare.com/__up";
-    private static final long CAP_MS = 7000;   // per phase time cap
+    private static final long CAP_MS = 7000;
 
     public static Result run() {
         Result r = new Result();
@@ -43,11 +42,11 @@ public class SpeedTest {
                 c.setUseCaches(false);
                 InputStream in = c.getInputStream();
                 byte[] buf = new byte[64];
-                while (in.read(buf) != -1) { /* drain */ }
+                while (in.read(buf) != -1) {  }
                 in.close();
                 c.disconnect();
                 double ms = (System.nanoTime() - t0) / 1e6;
-                if (i > 0) rtts.add(ms);   // drop warm-up
+                if (i > 0) rtts.add(ms);
             } catch (Exception ignore) { }
         }
         if (rtts.isEmpty()) { r.latMs = 0; r.jitMs = 0; return; }
@@ -58,7 +57,6 @@ public class SpeedTest {
         for (int i = 1; i < rtts.size(); i++) { jsum += Math.abs(rtts.get(i) - rtts.get(i - 1)); jn++; }
         r.latMs = min;
         r.jitMs = jn > 0 ? jsum / jn : 0;
-        // keep mean around if min looks odd
         if (r.latMs <= 0) r.latMs = mean;
     }
 
@@ -106,7 +104,7 @@ public class SpeedTest {
             }
             out.flush();
             out.close();
-        } catch (Exception e) { /* server may cut off */ }
+        } catch (Exception e) {  }
         double sec = (System.nanoTime() - start) / 1e9;
         try { c.getResponseCode(); } catch (Exception ignore) { }
         c.disconnect();

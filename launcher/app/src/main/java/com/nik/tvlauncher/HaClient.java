@@ -9,20 +9,18 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads room temperature/humidity from Home Assistant over Tailscale. */
 public class HaClient {
 
-    public static volatile String lastStatus = "";   // shown on the dashboard for diagnosis
+    public static volatile String lastStatus = "";
     private static volatile String lastReadStatus = "";
 
     public static class Room {
         public String name;
-        public String temp = "–";   // e.g. "21.4°"
-        public String hum = "–";    // e.g. "47%"
+        public String temp = "–";
+        public String hum = "–";
         public boolean ok = false;
     }
 
-    /** rooms: each String[] = { displayName, tempEntityId, humidityEntityId }. */
     public static List<Room> fetch(String base, String token, List<String[]> rooms) {
         List<Room> out = new ArrayList<>();
         String b = base == null ? "" : base.trim();
@@ -51,7 +49,6 @@ public class HaClient {
         return out;
     }
 
-    /** Standard HTTP client so framing/keep-alive are handled correctly over the Tailscale link. */
     private static String readState(String base, String token, String entity) {
         if (entity == null || entity.isEmpty()) return null;
         HttpURLConnection c = null;
@@ -122,7 +119,6 @@ public class HaClient {
         return sb.toString();
     }
 
-    /** Fire a service, e.g. domain="light", service="toggle", entity="light.living". */
     public static boolean callService(String base, String token, String domain, String service, String entity) {
         String b = base == null ? "" : base.trim();
         if (b.endsWith("/")) b = b.substring(0, b.length() - 1);

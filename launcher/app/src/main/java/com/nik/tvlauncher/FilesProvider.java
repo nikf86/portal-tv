@@ -11,11 +11,6 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/**
- * Minimal content provider so the file explorer can hand files to other apps
- * (content:// URIs) without pulling in AndroidX's FileProvider.
- * Read-only, not exported; access is granted per-intent via FLAG_GRANT_READ_URI_PERMISSION.
- */
 public class FilesProvider extends ContentProvider {
 
     @Override public boolean onCreate() { return true; }

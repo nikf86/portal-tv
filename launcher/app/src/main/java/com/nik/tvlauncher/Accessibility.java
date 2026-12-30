@@ -6,16 +6,6 @@ import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 
-/**
- * Check and (when permitted) flip our own accessibility service on/off.
- *
- * A normal app cannot enable an accessibility service — only the user via Settings can, OR an app
- * holding WRITE_SECURE_SETTINGS. That permission can't be requested at runtime, but it can be
- * granted once over adb:
- *     adb shell pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS
- * The grant survives "install -r" updates (it's only lost on a full uninstall). Once granted, the
- * launcher re-enables its service automatically after every install, so no adb is needed again.
- */
 public class Accessibility {
 
     public static ComponentName component(Context c) {
@@ -38,7 +28,6 @@ public class Accessibility {
         return false;
     }
 
-    /** Turn the service on. Returns true if it is now enabled (needs WRITE_SECURE_SETTINGS). */
     public static boolean enable(Context c) {
         if (isEnabled(c)) return true;
         if (!hasWriteSecure(c)) return false;
@@ -57,7 +46,6 @@ public class Accessibility {
         }
     }
 
-    /** Turn the service off. Returns true on success (needs WRITE_SECURE_SETTINGS). */
     public static boolean disable(Context c) {
         if (!hasWriteSecure(c)) return false;
         try {
@@ -82,7 +70,6 @@ public class Accessibility {
         }
     }
 
-    /** Self-heal: if a feature needs the service and we may enable it, do so silently. */
     public static void ensureIfNeeded(Context c) {
         if (isEnabled(c)) return;
         if (!hasWriteSecure(c)) return;

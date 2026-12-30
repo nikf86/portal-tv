@@ -23,7 +23,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Simple on-TV form to connect Home Assistant (base URL + long-lived token + room map). */
 public class SetupActivity extends Activity {
 
     @Override
@@ -55,7 +54,6 @@ public class SetupActivity extends Activity {
         token.setText(Prefs.token(this));
         root.addView(token);
 
-        // length indicator (never shows the token itself) + paste/clear buttons
         final TextView lenLabel = hint("", d);
         final Runnable updLen = () -> lenLabel.setText("μήκος: " + token.getText().toString().trim().length() + " χαρακτήρες");
         token.addTextChangedListener(new TextWatcher() {
@@ -111,7 +109,6 @@ public class SetupActivity extends Activity {
         quick.setText(Prefs.quickRaw(this));
         root.addView(quick);
 
-        // ----- Launcher options -----
         root.addView(title("Launcher", 15, false, d));
 
         final CheckBox lite = new CheckBox(this);
@@ -121,7 +118,6 @@ public class SetupActivity extends Activity {
         lite.setChecked(Prefs.lite(this));
         root.addView(lite);
 
-        // Home-button override (works on Google TV, where the default-launcher setting is ignored).
         final CheckBox homeOv = new CheckBox(this);
         homeOv.setText("Παράκαμψη κουμπιού Home (για Google TV)");
         homeOv.setTextColor(Color.parseColor("#C8D1DE"));
@@ -158,7 +154,6 @@ public class SetupActivity extends Activity {
         });
         root.addView(resetWatch);
 
-        // ---- accessibility service: status + self-managed toggle ----
         final TextView accStatus = hint("", d);
         root.addView(accStatus);
 
@@ -181,7 +176,6 @@ public class SetupActivity extends Activity {
             boolean on = Accessibility.isEnabled(this);
             boolean done = on ? Accessibility.disable(this) : Accessibility.enable(this);
             if (!done) {
-                // No WRITE_SECURE_SETTINGS — fall back to the system screen for a manual toggle.
                 try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
                 catch (Exception e1) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {} }
                 Toast.makeText(this, "Ενεργοποίησε/απενεργοποίησε χειροκίνητα: My Launcher", Toast.LENGTH_LONG).show();

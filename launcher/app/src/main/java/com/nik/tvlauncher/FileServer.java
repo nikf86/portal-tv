@@ -23,15 +23,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Tiny self-contained HTTP server so a Mac / iPhone / iPad can upload files to the
- * Google TV's Downloads folder from any web browser (Safari, Chrome) — no app needed.
- * Plain Java, no external libraries.
- */
 public class FileServer extends Thread {
 
     public static final int PORT = 8787;
-    private static final long MIN_FREE = 200L * 1024 * 1024;   // refuse uploads below ~200 MB free
+    private static final long MIN_FREE = 200L * 1024 * 1024;
     private final Context ctx;
     private volatile ServerSocket server;
     private volatile boolean running = false;
@@ -118,7 +113,6 @@ public class FileServer extends Thread {
         }
     }
 
-    // ---- multipart ----
     private List<String> handleUpload(BufferedInputStream in, String contentType) throws Exception {
         List<String> saved = new ArrayList<>();
         String b = null;
@@ -129,8 +123,7 @@ public class FileServer extends Thread {
         if (b == null) return saved;
         byte[] delim = ("\r\n--" + b).getBytes("UTF-8");
 
-        // consume the preamble up to the first boundary line
-        String first = readLine(in);           // --boundary
+        String first = readLine(in);
         while (first != null && !first.startsWith("--" + b)) first = readLine(in);
 
         boolean more = true;
@@ -177,24 +170,21 @@ public class FileServer extends Thread {
             if (out != null && out != bo) try { out.close(); } catch (Exception e) {}
             if (filename != null && (uri != null || legacy != null)) saved.add(sanitize(filename));
 
-            // after the boundary: "--" => end, "\r\n" => another part
             int c1 = in.read(), c2 = in.read();
-            if (c1 == '-' && c2 == '-') more = false;   // closing boundary
-            // else the \r\n is consumed; continue
+            if (c1 == '-' && c2 == '-') more = false;
         }
         return saved;
     }
 
-    /** Copy bytes from in to out (out may be null to discard) until delim is seen; delim is consumed. */
     private void copyUntil(InputStream in, OutputStream out, byte[] delim) throws Exception {
         int match = 0; int bbyte;
         while ((bbyte = in.read()) != -1) {
             if (bbyte == (delim[match] & 0xff)) {
                 match++;
-                if (match == delim.length) return;      // matched full delimiter
+                if (match == delim.length) return;
             } else {
                 if (match > 0) {
-                    if (out != null) out.write(delim, 0, match);   // flush the partial match
+                    if (out != null) out.write(delim, 0, match);
                     match = (bbyte == (delim[0] & 0xff)) ? 1 : 0;
                     if (match == 0 && out != null) out.write(bbyte);
                 } else {
@@ -204,7 +194,6 @@ public class FileServer extends Thread {
         }
     }
 
-    // ---- helpers ----
     private static String readLine(InputStream in) throws Exception {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         int c; boolean any = false;
@@ -270,7 +259,6 @@ public class FileServer extends Thread {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
-    /** Read exactly `len` bytes of request body (or until EOF if len < 0). */
     private static byte[] readBody(InputStream in, long len) throws Exception {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         if (len >= 0) {
@@ -281,7 +269,6 @@ public class FileServer extends Thread {
         return bo.toByteArray();
     }
 
-    /** Parse a urlencoded body (base/token/rooms) and save to Prefs. Blank fields are left unchanged. */
     private boolean saveConfig(String body) {
         try {
             String base = null, token = null, rooms = null;
@@ -303,7 +290,6 @@ public class FileServer extends Thread {
         } catch (Exception e) { return false; }
     }
 
-    /** Remote-setup page: paste the HA base URL + token (and rooms) from a phone/computer. */
     private String setupPage() {
         String ip = localIp();
         String base = htmlEsc(Prefs.base(ctx));
@@ -344,7 +330,6 @@ public class FileServer extends Thread {
             + "</script></body></html>";
     }
 
-    /** Best reachable IPv4 for this device: prefer LAN (192.168/10/172), then Tailscale (100.x), then any. */
     public static String localIp() {
         String lan = null, ts = null, any = null;
         try {

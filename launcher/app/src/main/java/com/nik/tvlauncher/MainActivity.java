@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
 
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> shownSet = new HashSet<>();
-    private String movingPkg = null;   // non-null while the user is moving an app tile
+    private String movingPkg = null;
 
     private boolean speedRunning = false;
 
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setClipToPadding(false);
         root.setClipChildren(false);
-        root.setPadding(dp(52), dp(14), dp(52), dp(24));   // overscan-safe sides; tight top so content sits high
+        root.setPadding(dp(52), dp(14), dp(52), dp(24));
 
         root.addView(buildTopBar());
 
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         wlp.topMargin = dp(10);
         watchTv.setLayoutParams(wlp);
         watchTv.setFocusable(true);
-        watchTv.setOnLongClickListener(v -> {   // long-press to reset today's totals
+        watchTv.setOnLongClickListener(v -> {
             Prefs.watchReset(this);
             updateWatchTimes();
             toast("Ο χρόνος παρακολούθησης μηδενίστηκε");
@@ -124,7 +124,6 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         loadApps();
-        // clock + polling start in onResume (and pause in onPause) to spare the low-RAM box
     }
 
     private LinearLayout.LayoutParams col(float weight) {
@@ -134,7 +133,6 @@ public class MainActivity extends Activity {
         return lp;
     }
 
-    // ===== top bar =====
     private View buildTopBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -164,7 +162,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    private int CIRCLE() { return dp(52); }   // +20% over the old 44dp
+    private int CIRCLE() { return dp(52); }
 
     private View controlIcon(int res, final String kind, String label) {
         final ImageButton ib = new ImageButton(this);
@@ -189,7 +187,6 @@ public class MainActivity extends Activity {
                 return true;
             });
 
-        // focus label: below the icon, aligned to its left edge, shown only while focused
         final TextView lab = text(label, 12, "#EDF0F4", false);
         lab.setSingleLine(true);
         lab.setVisibility(View.GONE);
@@ -225,7 +222,7 @@ public class MainActivity extends Activity {
         pill.setBackgroundResource(R.drawable.pill_bg);
         pill.setPadding(dp(16), 0, dp(16), 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, CIRCLE());   // height matches circular icons
+                ViewGroup.LayoutParams.WRAP_CONTENT, CIRCLE());
         lp.leftMargin = dp(10);
         pill.setLayoutParams(lp);
         pill.setVisibility(View.GONE);
@@ -249,7 +246,6 @@ public class MainActivity extends Activity {
         } catch (Exception e) { toast("Can't open " + kind); }
     }
 
-    // ===== file transfer server (Mac / iPhone -> TV Downloads) =====
     private void toggleFileServer() {
         if (fileServerOn) {
             if (fileServer != null) fileServer.stopServer();
@@ -274,7 +270,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ===== audio output cycle =====
     private void openAudioPicker() {
         try {
             Intent i = new Intent();
@@ -319,7 +314,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ===== weather =====
     private View buildWeather() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -352,7 +346,6 @@ public class MainActivity extends Activity {
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
         c.addView(stats);
 
-        // minimal 8-hour rainfall outlook, filling the empty space below the stats
         TextView rainHdr = text("Ένταση βροχής (mm) · επόμενες 8 ώρες", 11, "#7C8798", false);
         LinearLayout.LayoutParams rhlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -393,7 +386,6 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    // ===== rooms =====
     private TextView roomStatusTv;
 
     private View buildRoomsCol() {
@@ -423,7 +415,6 @@ public class MainActivity extends Activity {
         t.setBackgroundResource(R.drawable.app_tile_bg);
         t.addView(text("Σύνδεση Home Assistant", 15, "#EDF0F4", true));
         t.addView(text("Κρατήστε πατημένο το ⚙ για ρυθμίσεις", 11, "#9AA6B2", false));
-        // HA section is display-only: open Setup via long-press on the settings icon.
         roomsGrid.addView(t, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
@@ -471,7 +462,7 @@ public class MainActivity extends Activity {
         TextView h = text("  " + room.hum, 12, "#6FC0E6", false);
         tr.addView(h);
         t.addView(tr);
-        t.setFocusable(false); t.setClickable(false);   // HA tiles are display-only
+        t.setFocusable(false); t.setClickable(false);
         t.setBackgroundResource(R.drawable.room_tile_bg);
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
         return t;
@@ -499,7 +490,6 @@ public class MainActivity extends Activity {
         return iv;
     }
 
-    // ===== quick controls =====
     private View buildQuickCol() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -560,7 +550,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ===== app rail =====
     private View buildAppRail() {
         HorizontalScrollView sv = new HorizontalScrollView(this);
         sv.setHorizontalScrollBarEnabled(false);
@@ -607,7 +596,7 @@ public class MainActivity extends Activity {
         for (AppItem a : visibleApps()) order.add(a.pkg);
         int i = order.indexOf(pkg);
         int j = i + dir;
-        if (i < 0 || j < 0 || j >= order.size()) return;   // clamp at ends
+        if (i < 0 || j < 0 || j >= order.size()) return;
         order.remove(i); order.add(j, pkg);
         Prefs.saveOrder(this, order);
         rebuildAppRow();
@@ -617,7 +606,6 @@ public class MainActivity extends Activity {
 
     private final java.util.Map<String, android.graphics.Bitmap> iconCache = new java.util.HashMap<>();
 
-    /** circular icon cell with a glowing focus ring. */
     private View circleCell(Drawable iconDr, int iconRes, int tint, final String label, boolean dashed, String cacheKey) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
@@ -693,17 +681,17 @@ public class MainActivity extends Activity {
         cell.setLongClickable(true);
         cell.setTag(a);
         final boolean moving = a.pkg.equals(movingPkg);
-        if (moving) {                      // "picked up" look while being moved
+        if (moving) {
             cell.setSelected(true);
             cell.setTranslationY(-dp(10));
             cell.setAlpha(0.9f);
         }
         cell.setOnClickListener(v -> {
-            if (movingPkg != null) exitMove();          // OK drops the tile
+            if (movingPkg != null) exitMove();
             else launchApp((AppItem) v.getTag());
         });
         cell.setOnLongClickListener(v -> {
-            if (movingPkg == null) enterMove(a.pkg);     // long-press picks it up
+            if (movingPkg == null) enterMove(a.pkg);
             else exitMove();
             return true;
         });
@@ -737,7 +725,6 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    // ===== clock =====
     private final Runnable clockTick = new Runnable() {
         public void run() {
             java.util.Date now = new java.util.Date();
@@ -750,7 +737,6 @@ public class MainActivity extends Activity {
     };
     private void startClock() { clockTick.run(); }
 
-    // ===== loops =====
     private final Runnable weatherLoop = new Runnable() { public void run() { refreshWeather(); ui.postDelayed(this, 30 * 60 * 1000L); } };
     private final Runnable roomLoop = new Runnable() { public void run() { refreshRooms(); ui.postDelayed(this, 60 * 1000L); } };
     private final Runnable statusLoop = new Runnable() { public void run() { updateStatus(); ui.postDelayed(this, 10 * 1000L); } };
@@ -784,9 +770,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ===== status icons (with flashing) =====
     private void updateStatus() {
-        // auto-stop the file-transfer server after 10 min of no uploads
         if (fileServerOn && fileServer != null
                 && System.currentTimeMillis() - fileServer.lastActivity > 600000L) {
             toggleFileServer();
@@ -813,7 +797,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** returns {state} for wifi icon: green validated, orange connected-no-internet, red offline. */
     private int[] netState() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -858,42 +841,34 @@ public class MainActivity extends Activity {
         super.onResume();
         shownSet = Prefs.shown(this);
         if (appRow != null) rebuildAppRow();
-        Accessibility.ensureIfNeeded(this);   // re-enable our a11y service after reinstalls (if permitted)
-        ensureTailscale();  // nudge the VPN up so HA is reachable while the launcher is active
+        Accessibility.ensureIfNeeded(this);
+        ensureTailscale();
         updateWatchTimes();
-        startLoops();       // immediate refresh + (re)start periodic updates
+        startLoops();
     }
 
-    /** Today's per-app watch time, shown as a subtle footer (resets daily on its own). */
     private void updateWatchTimes() {
         if (watchTv == null) return;
         if (!Prefs.watchTimer(this)) { watchTv.setVisibility(View.GONE); return; }
-        long d = Prefs.watchToday(this, "disney");
-        long y = Prefs.watchToday(this, "youtube");
+        long total = Prefs.watchToday(this, "disney") + Prefs.watchToday(this, "youtube");
         watchTv.setVisibility(View.VISIBLE);
-        watchTv.setText("Παρακολούθηση σήμερα — Disney+ " + fmtWatch(d) + "  ·  YouTube " + fmtWatch(y));
+        watchTv.setText("Disney&Youtube: " + fmtWatch(total));
     }
 
     private String fmtWatch(long sec) {
         long h = sec / 3600, m = (sec % 3600) / 60;
-        if (h > 0) return h + "ω " + m + "′";
-        if (m > 0) return m + "′";
-        return "0′";
+        if (h > 0) return h + "ω " + m + "λ";
+        if (m > 0) return m + "λ";
+        return "0λ";
     }
 
     private long lastTsNudge = 0L;
 
-    /**
-     * Ask Tailscale to (re)connect whenever the launcher is in front, so HA over the tailnet
-     * stays reachable. Uses Tailscale's public automation receiver — it only takes effect once
-     * the user has signed in and granted the VPN permission; otherwise it is a harmless no-op.
-     * Nothing here can force a connection without Tailscale's own consent.
-     */
     private void ensureTailscale() {
         try {
             if (getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn") == null) return;
             long now = android.os.SystemClock.uptimeMillis();
-            if (now - lastTsNudge < 20000L) return;   // at most once per 20s
+            if (now - lastTsNudge < 20000L) return;
             lastTsNudge = now;
             Intent i = new Intent("com.tailscale.ipn.CONNECT_VPN");
             i.setClassName("com.tailscale.ipn", "com.tailscale.ipn.IPNReceiver");
@@ -904,16 +879,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
-        stopLoops();        // stop polling while backgrounded to spare the low-RAM box
+        stopLoops();
     }
 
-    /** Start the clock + status/room/weather polling (also refreshes immediately). */
     private void startLoops() {
         stopLoops();
-        clockTick.run();        // clock + reposts every 10s
-        statusLoop.run();       // status now + every 10s
-        roomLoop.run();         // rooms now + every 60s
-        weatherLoop.run();      // weather now + every 30min
+        clockTick.run();
+        statusLoop.run();
+        roomLoop.run();
+        weatherLoop.run();
     }
 
     private void stopLoops() {
@@ -923,7 +897,6 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(weatherLoop);
     }
 
-    // ===== speed test =====
     private void runSpeedTest() {
         if (speedRunning) return;
         speedRunning = true; speedBtn.setColorFilter(C_GREEN);
@@ -955,8 +928,6 @@ public class MainActivity extends Activity {
     }
     private String fmtMbps(double v) { return v >= 100 ? Math.round(v) + "" : String.format(Locale.US, "%.1f", v); }
 
-    // ===== apps =====
-    // Comprehensive: every installed app that has a launch intent (TV + phone apps).
     static List<AppItem> allLaunchable(PackageManager pm, String self) {
         Map<String, AppItem> map = new LinkedHashMap<>();
         for (android.content.pm.ApplicationInfo info : pm.getInstalledApplications(0)) {
@@ -982,7 +953,6 @@ public class MainActivity extends Activity {
     private void loadApps() {
         apps.clear();
         apps.addAll(allLaunchable(getPackageManager(), getPackageName()));
-        // First run: default the rail to the TV (leanback) apps; user curates with the + picker.
         if (!Prefs.hasShown(this)) {
             Set<String> def = new HashSet<>();
             for (AppItem a : apps) if (a.leanback) def.add(a.pkg);
@@ -1000,14 +970,13 @@ public class MainActivity extends Activity {
         Map<String, AppItem> byPkg = new LinkedHashMap<>();
         for (AppItem a : apps) if (shownSet.contains(a.pkg)) byPkg.put(a.pkg, a);
         List<AppItem> v = new ArrayList<>();
-        for (String pkg : Prefs.order(this)) {        // stored order first
+        for (String pkg : Prefs.order(this)) {
             AppItem a = byPkg.remove(pkg);
             if (a != null) v.add(a);
         }
-        v.addAll(byPkg.values());                      // any new/unordered apps after
+        v.addAll(byPkg.values());
         return v;
     }
-
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent e) {
         if (keyCode == KeyEvent.KEYCODE_MENU) {

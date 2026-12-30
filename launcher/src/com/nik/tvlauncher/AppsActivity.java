@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Pick which apps appear in the launcher's main rail (tap to toggle). */
 public class AppsActivity extends Activity {
 
     private float d;
