@@ -103,6 +103,14 @@ public class MainActivity extends Activity {
         main.addView(buildRoomsCol(), col(1.2f));
         root.addView(main);
 
+        View rainBand = buildRainBand();
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rblp.topMargin = dp(12);
+        rblp.leftMargin = dp(8); rblp.rightMargin = dp(8);
+        rainBand.setLayoutParams(rblp);
+        root.addView(rainBand);
+
         root.addView(sectionLabel("Εφαρμογές", dp(16)));
         root.addView(buildAppRail());
 
@@ -345,20 +353,30 @@ public class MainActivity extends Activity {
         wWind = statChip(stats, R.drawable.ic_wind, "Άνεμος", "–");
         wGust = statChip(stats, R.drawable.ic_gust, "Ριπές", "–");
         c.addView(stats);
-
-        TextView rainHdr = text("Ένταση βροχής (mm) · επόμενες 8 ώρες", 11, "#7C8798", false);
-        LinearLayout.LayoutParams rhlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rhlp.topMargin = dp(16);
-        rainHdr.setLayoutParams(rhlp);
-        c.addView(rainHdr);
-        rainStrip = new RainStrip(this);
-        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rslp.topMargin = dp(4);
-        rainStrip.setLayoutParams(rslp);
-        c.addView(rainStrip);
         return c;
+    }
+
+    private View buildRainBand() {
+        LinearLayout band = new LinearLayout(this);
+        band.setOrientation(LinearLayout.HORIZONTAL);
+        band.setGravity(Gravity.CENTER_VERTICAL);
+        band.setBackgroundResource(R.drawable.glass_card);
+        band.setPadding(dp(18), dp(10), dp(18), dp(10));
+
+        LinearLayout lbl = new LinearLayout(this);
+        lbl.setOrientation(LinearLayout.VERTICAL);
+        lbl.addView(text("Βροχή", 13, "#EDF0F4", true));
+        lbl.addView(text("8 ώρες (mm)", 11, "#7C8798", false));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(120),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        band.addView(lbl, llp);
+
+        rainStrip = new RainStrip(this);
+        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rainStrip.setLayoutParams(rslp);
+        band.addView(rainStrip);
+        return band;
     }
 
     private TextView statChip(LinearLayout parent, int icon, String label, String val) {
