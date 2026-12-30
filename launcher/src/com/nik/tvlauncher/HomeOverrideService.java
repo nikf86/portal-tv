@@ -180,7 +180,7 @@ public class HomeOverrideService extends AccessibilityService {
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.OPAQUE);
+                    PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             wm.addView(maskView, lp);
             maskShown = true;
@@ -195,6 +195,20 @@ public class HomeOverrideService extends AccessibilityService {
     private void hideMask() {
         h.removeCallbacks(hideMaskRun);
         if (!maskShown) return;
+        maskShown = false;
+        final View v = maskView;
+        maskView = null;
+        if (wm == null || v == null) return;
+        try {
+            v.animate().alpha(0f).setDuration(280).withEndAction(
+                    () -> { try { wm.removeView(v); } catch (Throwable ignored) { } }).start();
+        } catch (Throwable t) {
+            try { wm.removeView(v); } catch (Throwable ignored) { }
+        }
+    }
+
+    private void removeMaskNow() {
+        h.removeCallbacks(hideMaskRun);
         maskShown = false;
         try { if (wm != null && maskView != null) wm.removeView(maskView); } catch (Throwable ignored) { }
         maskView = null;
@@ -309,7 +323,7 @@ public class HomeOverrideService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         flushAndClear();
         hideOverlay();
-        hideMask();
+        removeMaskNow();
         return super.onUnbind(intent);
     }
 
@@ -318,7 +332,7 @@ public class HomeOverrideService extends AccessibilityService {
         if (inst == this) inst = null;
         flushAndClear();
         hideOverlay();
-        hideMask();
+        removeMaskNow();
         super.onDestroy();
     }
 }
