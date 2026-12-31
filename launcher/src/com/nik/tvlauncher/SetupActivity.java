@@ -162,6 +162,22 @@ public class SetupActivity extends Activity {
             accBtn.setText(on ? "Απενεργοποίηση υπηρεσίας" : "Ενεργοποίηση υπηρεσίας");
         };
         refreshAcc.run();
+
+        // Persist the service-backed toggles the moment they change (no Save needed),
+        // and auto-enable the accessibility service when turned on — otherwise the
+        // Home override silently does nothing. This is read live by the service.
+        homeOv.setOnCheckedChangeListener((bv, checked) -> {
+            Prefs.setHomeOverride(this, checked);
+            if (checked && Accessibility.hasWriteSecure(this)) Accessibility.enable(this);
+            refreshAcc.run();
+            toast(checked ? "Μόνιμο launcher: ενεργό" : "Μόνιμο launcher: ανενεργό");
+        });
+        watchTimer.setOnCheckedChangeListener((bv, checked) -> {
+            Prefs.setWatchTimer(this, checked);
+            if (checked && Accessibility.hasWriteSecure(this)) Accessibility.enable(this);
+            refreshAcc.run();
+        });
+
         accBtn.setOnClickListener(v -> {
             boolean on = Accessibility.isEnabled(this);
             boolean done = on ? Accessibility.disable(this) : Accessibility.enable(this);
