@@ -41,8 +41,8 @@ public class GraphsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
 
-        final FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0B0D10")); // fallback until bg set below
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0B0D10"));
 
         image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -62,10 +62,6 @@ public class GraphsActivity extends Activity {
 
         String ce = getIntent() != null ? getIntent().getStringExtra(EXTRA_CAMERA) : null;
         if (ce != null && !ce.trim().isEmpty()) camera = ce.trim();
-
-        // Section background: twilight for Flight Radar, cool-blue for the Graphs.
-        root.setBackgroundResource(camera.equals("camera.chania_flight")
-                ? R.drawable.bg_flight : R.drawable.bg_graphs);
 
         base = Prefs.base(this).trim();
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
