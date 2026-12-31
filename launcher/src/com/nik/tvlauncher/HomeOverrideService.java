@@ -180,8 +180,11 @@ public class HomeOverrideService extends AccessibilityService {
         if (event.getAction() == KeyEvent.ACTION_UP) {
             boolean longPress = (event.getEventTime() - event.getDownTime()) >= 500L;
             if (!longPress) {
-                try { performGlobalAction(GLOBAL_ACTION_HOME); } catch (Throwable ignored) { }
-                h.postDelayed(new Runnable() { public void run() { doRedirect(); } }, 100L);
+                // Consume HOME and go STRAIGHT to our launcher. Do NOT call
+                // GLOBAL_ACTION_HOME first: that launches the stock launcher and
+                // causes the visible flash before we switch. Consuming the key
+                // stops the system from launching stock at all.
+                launchSelf();
                 return true;
             }
         }
