@@ -75,6 +75,11 @@ public class MainActivity extends Activity {
     private final List<AppItem> apps = new ArrayList<>();
     private Set<String> shownSet = new HashSet<>();
     private String movingPkg = null;
+    private long moveEnterMs = 0L;
+    // After a long-press opens move mode, the remote keeps sending center-key events
+    // (auto-repeat while held, plus the release). Ignore center/OK for this long so those
+    // strays don't instantly finish the move. The user still has unlimited time to reposition.
+    private static final long MOVE_GUARD_MS = 1000L;
 
     private boolean speedRunning = false;
 
@@ -547,6 +552,7 @@ public class MainActivity extends Activity {
 
     private void enterMove(String pkg) {
         movingPkg = pkg;
+        moveEnterMs = SystemClock.uptimeMillis();
         rebuildAppRow();
         toast("Μετακίνηση: ◀ ▶ για μετακίνηση, OK για ολοκλήρωση");
     }
@@ -651,12 +657,14 @@ public class MainActivity extends Activity {
             cell.setAlpha(0.9f);
         }
         cell.setOnClickListener(v -> {
-            if (movingPkg != null) exitMove();
-            else launchApp((AppItem) v.getTag());
+            if (movingPkg != null) {
+                if (SystemClock.uptimeMillis() - moveEnterMs < MOVE_GUARD_MS) return; // swallow release-click
+                exitMove();
+            } else launchApp((AppItem) v.getTag());
         });
         cell.setOnLongClickListener(v -> {
             if (movingPkg == null) enterMove(a.pkg);
-            else exitMove();
+            else if (SystemClock.uptimeMillis() - moveEnterMs >= MOVE_GUARD_MS) exitMove();
             return true;
         });
         cell.setOnKeyListener((v, code, ev) -> {
@@ -667,6 +675,8 @@ public class MainActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_RIGHT: moveApp(a.pkg, +1); return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
+                    if (SystemClock.uptimeMillis() - moveEnterMs < MOVE_GUARD_MS) return true; // swallow repeat/release
+                    exitMove(); return true;
                 case KeyEvent.KEYCODE_BACK:       exitMove(); return true;
             }
             return false;
