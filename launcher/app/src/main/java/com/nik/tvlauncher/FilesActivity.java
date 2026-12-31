@@ -92,6 +92,7 @@ public class FilesActivity extends Activity {
     }
 
     private void open(File f) {
+        if (f.getName().toLowerCase(java.util.Locale.US).endsWith(".apk")) { installApk(f); return; }
         try {
             Uri uri = new Uri.Builder().scheme("content")
                     .authority(getPackageName() + ".files")
@@ -102,6 +103,38 @@ public class FilesActivity extends Activity {
             startActivity(Intent.createChooser(i, f.getName()));
         } catch (Exception e) {
             Toast.makeText(this, "Καμία εφαρμογή για το άνοιγμα αυτού του αρχείου", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void installApk(File f) {
+        // On Android 8+ the installer silently refuses unless THIS app holds the
+        // "install unknown apps" permission. Send the user to grant it, then retry.
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Επίτρεψε «Εγκατάσταση άγνωστων εφαρμογών» για το My Launcher, μετά άνοιξε ξανά το APK.",
+                    Toast.LENGTH_LONG).show();
+            try {
+                Intent s = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(s);
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) { }
+            }
+            return;
+        }
+        try {
+            Uri uri = new Uri.Builder().scheme("content")
+                    .authority(getPackageName() + ".files")
+                    .encodedPath(Uri.encode(f.getAbsolutePath(), "/")).build();
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Αποτυχία εγκατάστασης: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 

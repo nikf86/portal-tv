@@ -209,6 +209,35 @@ public class SetupActivity extends Activity {
         root.addView(defBtn);
         root.addView(hint("Η επιλογή προεπιλογής γίνεται από τον διάλογο της τηλεόρασης, για ασφάλεια.", d));
 
+        root.addView(title("Wireless Debugging (ADB)", 15, false, d));
+        final TextView adbStatus = hint("", d);
+        updateAdbStatus(adbStatus);
+        root.addView(adbStatus);
+
+        Button adbBtn = new Button(this);
+        adbBtn.setText("Επανεκκίνηση wireless debugging");
+        LinearLayout.LayoutParams adblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        adblp.topMargin = (int) (10 * d);
+        adbBtn.setLayoutParams(adblp);
+        adbBtn.setOnClickListener(v -> {
+            if (!AdbTools.hasPermission(this)) {
+                Toast.makeText(this, "Λείπει WRITE_SECURE_SETTINGS. Δώσε μία φορά με adb: pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            Toast.makeText(this, "Επανεκκίνηση wireless debugging…", Toast.LENGTH_SHORT).show();
+            AdbTools.restart(this,
+                    () -> {
+                        Toast.makeText(this, "Έτοιμο. Η θύρα άλλαξε — σύνδεσε ξανά (adb connect IP:θύρα). Δες τη νέα θύρα στις Ρυθμίσεις → Developer options → Wireless debugging.",
+                                Toast.LENGTH_LONG).show();
+                        updateAdbStatus(adbStatus);
+                    },
+                    () -> Toast.makeText(this, "Αποτυχία — έλεγξε το WRITE_SECURE_SETTINGS.", Toast.LENGTH_LONG).show());
+        });
+        root.addView(adbBtn);
+        root.addView(hint("Επανεκκινεί την υπηρεσία ADB over Wi-Fi χωρίς root (όπως KeepADB/DevSwitch). Χρήσιμο όταν το adb connect απορρίπτεται. Μετά την επανεκκίνηση αλλάζει η θύρα· ίσως χρειαστεί νέο pair. Ενεργοποιείται ξανά και σε κάθε boot.", d));
+
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setPadding(0, (int) (24 * d), 0, 0);
@@ -246,6 +275,15 @@ public class SetupActivity extends Activity {
 
         setContentView(sv);
         base.requestFocus();
+    }
+
+    private void updateAdbStatus(TextView tv) {
+        boolean perm = AdbTools.hasPermission(this);
+        boolean on = AdbTools.wifiDebugOn(this);
+        String s;
+        if (!perm) s = "Κατάσταση: δεν δόθηκε WRITE_SECURE_SETTINGS (η επανεκκίνηση δεν θα δουλέψει).";
+        else s = "Κατάσταση: wireless debugging " + (on ? "ΕΝΕΡΓΟ" : "ΑΝΕΝΕΡΓΟ") + ".";
+        tv.setText(s);
     }
 
     private TextView title(String t, int sp, boolean bold, float d) {
