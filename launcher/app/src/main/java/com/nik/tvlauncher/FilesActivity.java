@@ -71,7 +71,7 @@ public class FilesActivity extends Activity {
 
         File parent = f.getParentFile();
         File ext = Environment.getExternalStorageDirectory();
-        if (parent != null && isUnder(parent, ext)) list.addView(row("⬆  ..", true, () -> show(parent)));
+        if (parent != null && isUnder(parent, ext)) list.addView(row("⬆  ..", true, null, () -> show(parent)));
 
         File[] kids = f.listFiles();
         if (kids == null) { list.addView(info("Δεν είναι δυνατή η ανάγνωση αυτού του φακέλου.")); return; }
@@ -82,8 +82,8 @@ public class FilesActivity extends Activity {
         };
         Collections.sort(dirs, byName); Collections.sort(files, byName);
         if (dirs.isEmpty() && files.isEmpty()) { list.addView(info("Άδειος φάκελος.")); return; }
-        for (File k : dirs) { final File fk = k; list.addView(row("📁  " + k.getName(), true, () -> show(fk))); }
-        for (File k : files) { final File fk = k; list.addView(row("📄  " + k.getName() + "   " + human(k.length()), false, () -> open(fk))); }
+        for (File k : dirs) { final File fk = k; list.addView(row("📁  " + k.getName(), true, fk, () -> show(fk))); }
+        for (File k : files) { final File fk = k; list.addView(row("📄  " + k.getName() + "   " + human(k.length()), false, fk, () -> open(fk))); }
     }
 
     private boolean isUnder(File child, File root) {
@@ -145,7 +145,7 @@ public class FilesActivity extends Activity {
         return t;
     }
 
-    private View row(String label, boolean isDir, final Runnable onClick) {
+    private View row(String label, boolean isDir, final File target, final Runnable onClick) {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextColor(Color.parseColor(isDir ? "#EDF0F4" : "#C8D1DE"));
@@ -154,13 +154,38 @@ public class FilesActivity extends Activity {
         t.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         t.setPadding(pad(14), pad(13), pad(14), pad(13));
         t.setBackgroundResource(R.drawable.app_tile_bg);
-        t.setFocusable(true); t.setClickable(true);
+        t.setFocusable(true); t.setClickable(true); t.setLongClickable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = pad(6);
         t.setLayoutParams(lp);
         t.setOnClickListener(v -> onClick.run());
+        t.setOnLongClickListener(v -> { if (target != null) confirmDelete(target, isDir); return true; });
         return t;
+    }
+
+    private void confirmDelete(final File f, final boolean isDir) {
+        String msg = (isDir ? "Διαγραφή φακέλου και όλων των περιεχομένων;\n\n" : "Διαγραφή αρχείου;\n\n") + f.getName();
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog)
+                .setTitle("Διαγραφή")
+                .setMessage(msg)
+                .setNegativeButton("Άκυρο", null)
+                .setPositiveButton("Διαγραφή", (d, w) -> {
+                    boolean ok = deleteRecursive(f);
+                    Toast.makeText(this, ok ? "Διαγράφηκε" : "Αποτυχία διαγραφής", Toast.LENGTH_SHORT).show();
+                    if (dir != null) show(dir);
+                })
+                .show();
+    }
+
+    private boolean deleteRecursive(File f) {
+        try {
+            if (f.isDirectory()) {
+                File[] kids = f.listFiles();
+                if (kids != null) for (File k : kids) deleteRecursive(k);
+            }
+            return f.delete();
+        } catch (Exception e) { return false; }
     }
 
     private static String human(long b) {
