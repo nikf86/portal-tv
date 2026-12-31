@@ -18,11 +18,21 @@ import android.widget.TextView;
 
 public class HomeOverrideService extends AccessibilityService {
 
+    // Packages that count as "you left to another app" (used for watch-time flushing).
     private static final String[] STOCK = {
         "com.google.android.tvlauncher",
         "com.google.android.apps.tv.launcherx",
         "com.google.android.leanbacklauncher",
         "com.android.tv.settings"
+    };
+
+    // Packages the Home override redirects AWAY from (back to this launcher).
+    // Only real stock launchers — NOT Settings, or opening Settings would be pulled
+    // back to the launcher and appear to close instantly.
+    private static final String[] REDIRECT = {
+        "com.google.android.tvlauncher",
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.leanbacklauncher"
     };
 
     private long lastRedirect = 0L;
@@ -146,9 +156,9 @@ public class HomeOverrideService extends AccessibilityService {
         if (getPackageName().equals(p)) return;
 
         if (!Prefs.homeOverride(this)) return;
-        boolean stock = false;
-        for (String s : STOCK) if (s.equals(p)) { stock = true; break; }
-        if (!stock) return;
+        boolean redirect = false;
+        for (String s : REDIRECT) if (s.equals(p)) { redirect = true; break; }
+        if (!redirect) return;
         doRedirect();
     }
 
