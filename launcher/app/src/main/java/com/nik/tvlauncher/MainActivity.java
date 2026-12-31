@@ -96,7 +96,8 @@ public class MainActivity extends Activity {
         root.setClipChildren(false);
         root.setPadding(dp(52), dp(14), dp(52), dp(24));
 
-        root.addView(buildTopBar());
+        root.addView(buildTopBar(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
 
         LinearLayout main = new LinearLayout(this);
         main.setOrientation(LinearLayout.HORIZONTAL);
@@ -211,7 +212,7 @@ public class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setClipChildren(false); box.setClipToPadding(false);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(s, s);
-        blp.leftMargin = dp(12);
+        blp.leftMargin = dp(6);
         box.setLayoutParams(blp);
         box.addView(ib); box.addView(lab);
 
@@ -234,7 +235,7 @@ public class MainActivity extends Activity {
         pill.setPadding(dp(16), 0, dp(16), 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, CIRCLE());
-        lp.leftMargin = dp(10);
+        lp.leftMargin = dp(6);
         pill.setLayoutParams(lp);
         pill.setVisibility(View.GONE);
         return pill;
