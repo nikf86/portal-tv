@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private LinearLayout speedPill;
 
     private ImageView wIcon;
-    private TextView wTemp, wCond, wPlace, wWind, wRain, wGust;
+    private TextView wTemp, wCond, wPlace, wWind, wRain, wGust, wRange;
     private RainStrip rainStrip;
     private LinearLayout roomsGrid, appRow;
 
@@ -153,8 +153,14 @@ public class MainActivity extends Activity {
         LinearLayout cb = new LinearLayout(this);
         cb.setOrientation(LinearLayout.VERTICAL);
         clockTv = text("", 38, "#EDF0F4", true);
+        clockTv.setIncludeFontPadding(false);   // drop the big font padding so the date isn't cropped
         dateTv = text("", 14, "#8C97A6", false);
-        cb.addView(clockTv); cb.addView(dateTv);
+        dateTv.setIncludeFontPadding(false);
+        cb.addView(clockTv);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(3);                   // sit just under the time
+        cb.addView(dateTv, dlp);
         bar.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         LinearLayout ctr = new LinearLayout(this);
@@ -170,6 +176,7 @@ public class MainActivity extends Activity {
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
         ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
         ctr.addView(controlIcon(R.drawable.ic_chart, "graphs", "Γραφήματα"));
+        ctr.addView(controlIcon(R.drawable.ic_airplane, "flight", "Πτήσεις Χανίων"));
         bar.addView(ctr);
         return bar;
     }
@@ -253,6 +260,12 @@ public class MainActivity extends Activity {
                 }
                 case "speed": runSpeedTest(); break;
                 case "graphs": startActivity(new Intent(this, GraphsActivity.class)); break;
+                case "flight": {
+                    Intent gi = new Intent(this, GraphsActivity.class);
+                    gi.putExtra(GraphsActivity.EXTRA_CAMERA, "camera.chania_flight");
+                    startActivity(gi);
+                    break;
+                }
                 case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
@@ -346,7 +359,19 @@ public class MainActivity extends Activity {
         il.rightMargin = dp(12);
         wtop.addView(wIcon, il);
         LinearLayout wt = new LinearLayout(this); wt.setOrientation(LinearLayout.VERTICAL);
-        wt.addView(wTemp = text("–°", 36, "#EDF0F4", true));
+        // temperature row: big current temp + daily min/max in parentheses beside it.
+        // The range has a reserved placeholder so filling it in never shifts the layout.
+        LinearLayout trow = new LinearLayout(this);
+        trow.setOrientation(LinearLayout.HORIZONTAL);
+        trow.setGravity(Gravity.BOTTOM);
+        trow.addView(wTemp = text("–°", 36, "#EDF0F4", true));
+        wRange = text("(–° / –°)", 15, "#9FB2C6", false);
+        wRange.setSingleLine(true);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trlp.leftMargin = dp(8); trlp.bottomMargin = dp(6);
+        trow.addView(wRange, trlp);
+        wt.addView(trow);
         wt.addView(wCond = text("Φόρτωση…", 14, "#AEB8C6", false));
         wt.addView(wPlace = text("Χωραφάκια · Αεροδρόμιο Χανίων", 11, "#7C8798", false));
         wtop.addView(wt);
@@ -723,6 +748,7 @@ public class MainActivity extends Activity {
                 ui.post(() -> {
                     wIcon.setImageResource(Weather.iconFor(w.code));
                     wTemp.setText(Math.round(w.tempNow) + "°");
+                    wRange.setText("(" + Math.round(w.lo) + "° / " + Math.round(w.hi) + "°)");
                     wCond.setText(Weather.label(w.code) + " · αίσθηση " + Math.round(w.tempNow) + "°");
                     wRain.setText(String.format(Locale.US, "%.1f mm", w.rainMm));
                     wWind.setText(Math.round(w.windKmh) + " χλμ/ώ " + w.windDir());

@@ -27,9 +27,10 @@ import java.net.URL;
  */
 public class GraphsActivity extends Activity {
 
-    private static final String CAMERA = "camera.chania_rooms";
+    public static final String EXTRA_CAMERA = "camera_entity";
     private static final long REFRESH_MS = 20000L;
 
+    private String camera = "camera.chania_rooms";
     private ImageView image;
     private TextView status;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -59,6 +60,9 @@ public class GraphsActivity extends Activity {
 
         setContentView(root);
 
+        String ce = getIntent() != null ? getIntent().getStringExtra(EXTRA_CAMERA) : null;
+        if (ce != null && !ce.trim().isEmpty()) camera = ce.trim();
+
         base = Prefs.base(this).trim();
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         token = Prefs.token(this).trim();
@@ -80,7 +84,7 @@ public class GraphsActivity extends Activity {
         String err = null;
         HttpURLConnection c = null;
         try {
-            URL u = new URL(base + "/api/camera_proxy/" + CAMERA);
+            URL u = new URL(base + "/api/camera_proxy/" + camera);
             c = (HttpURLConnection) u.openConnection();
             c.setRequestProperty("Authorization", "Bearer " + token);
             c.setConnectTimeout(8000);
