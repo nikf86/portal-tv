@@ -86,8 +86,19 @@ public class HomeOverrideService extends AccessibilityService {
         }
     }
 
+    // Live handle so MainActivity can ask the service to open the system power menu
+    // (a normal app cannot reboot silently; the accessibility service can open the
+    // power dialog, where the user taps Restart).
+    public static HomeOverrideService instance;
+
+    public boolean openPowerDialog() {
+        try { return performGlobalAction(GLOBAL_ACTION_POWER_DIALOG); }
+        catch (Throwable t) { return false; }
+    }
+
     @Override
     protected void onServiceConnected() {
+        instance = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildLaunchables();
         h.removeCallbacks(tick);
@@ -291,6 +302,7 @@ public class HomeOverrideService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        if (instance == this) instance = null;
         flushAndClear();
         hideOverlay();
         return super.onUnbind(intent);
@@ -298,6 +310,7 @@ public class HomeOverrideService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         flushAndClear();
         hideOverlay();
         super.onDestroy();

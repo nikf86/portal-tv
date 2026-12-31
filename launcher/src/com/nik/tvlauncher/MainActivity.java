@@ -176,8 +176,7 @@ public class MainActivity extends Activity {
         ctr.addView(controlIcon(R.drawable.ic_settings, "settings", "Ρυθμίσεις"));
         ctr.addView(controlIcon(R.drawable.ic_tailscale, "tailscale", "Tailscale"));
         ctr.addView(controlIcon(R.drawable.ic_folder, "files", "Μεταφορά αρχείων"));
-        ctr.addView(controlIcon(R.drawable.ic_chart, "graphs", "Γραφήματα"));
-        ctr.addView(controlIcon(R.drawable.ic_airplane, "flight", "Πτήσεις Χανίων"));
+        ctr.addView(controlIcon(R.drawable.ic_reboot, "reboot", "Επανεκκίνηση"));
         bar.addView(ctr);
         return bar;
     }
@@ -260,17 +259,28 @@ public class MainActivity extends Activity {
                     break;
                 }
                 case "speed": runSpeedTest(); break;
-                case "graphs": startActivity(new Intent(this, GraphsActivity.class)); break;
-                case "flight": {
-                    Intent gi = new Intent(this, GraphsActivity.class);
-                    gi.putExtra(GraphsActivity.EXTRA_CAMERA, "camera.chania_flight");
-                    startActivity(gi);
-                    break;
-                }
+                case "reboot": doReboot(); break;
                 case "files": toggleFileServer(); break;
                 case "settings": startActivity(new Intent(Settings.ACTION_SETTINGS)); break;
             }
         } catch (Exception e) { toast("Can't open " + kind); }
+    }
+
+    // Graphs / Flight Radar — launched from the app row. cam==null => rooms graphs.
+    private void openGraphs(String cam) {
+        Intent gi = new Intent(this, GraphsActivity.class);
+        if (cam != null) gi.putExtra(GraphsActivity.EXTRA_CAMERA, cam);
+        gi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(gi);
+    }
+
+    // A normal app can't reboot silently; open the system power menu via the
+    // accessibility service (user taps Restart). Fall back to guiding the user.
+    private void doReboot() {
+        HomeOverrideService s = HomeOverrideService.instance;
+        if (s != null && s.openPowerDialog()) return;
+        toast("Για επανεκκίνηση, ενεργοποίησε την υπηρεσία προσβασιμότητας στις Ρυθμίσεις.");
+        try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { }
     }
 
     private void toggleFileServer() {
@@ -564,6 +574,8 @@ public class MainActivity extends Activity {
 
     private void rebuildAppRow() {
         appRow.removeAllViews();
+        appRow.addView(virtualTile(R.drawable.ic_chart, "Γραφήματα", () -> openGraphs(null)));
+        appRow.addView(virtualTile(R.drawable.ic_airplane, "Πτήσεις", () -> openGraphs("camera.chania_flight")));
         for (AppItem a : visibleApps()) appRow.addView(appTile(a));
         appRow.addView(addTile());
         if (movingPkg != null) ui.post(() -> focusAppTile(movingPkg));
@@ -714,6 +726,57 @@ public class MainActivity extends Activity {
     private View addTile() {
         View cell = circleCell(null, R.drawable.ic_add, Color.parseColor("#1F2A3D"), "Προσθήκη", true, null);
         cell.setOnClickListener(v -> startActivity(new Intent(this, AppsActivity.class)));
+        return cell;
+    }
+
+    // A built-in action shown as an app tile (Graphs, Flight Radar): a vector glyph
+    // centered on a tinted disc, with the same focus ring and label as app tiles.
+    private View virtualTile(int iconRes, String label, final Runnable onClick) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        final android.widget.FrameLayout ring = new android.widget.FrameLayout(this);
+        ring.setBackgroundResource(R.drawable.circle_focus);
+        int rp = (RING - ICON) / 2;
+        ring.setPadding(dp(rp), dp(rp), dp(rp), dp(rp));
+
+        android.widget.FrameLayout circ = new android.widget.FrameLayout(this);
+        GradientDrawable og = new GradientDrawable();
+        og.setShape(GradientDrawable.OVAL);
+        og.setColor(Color.parseColor("#22334B"));
+        circ.setBackground(og);
+        circ.setClipToOutline(true);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setColorFilter(Color.parseColor("#DCE6F2"));
+        int ip = dp(16);
+        icon.setPadding(ip, ip, ip, ip);
+        circ.addView(icon, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ring.addView(circ, new android.widget.FrameLayout.LayoutParams(dp(ICON), dp(ICON), Gravity.CENTER));
+        cell.addView(ring, new LinearLayout.LayoutParams(dp(RING), dp(RING)));
+
+        final TextView lab = text(label, 11, "#B9C2CF", false);
+        lab.setGravity(Gravity.CENTER);
+        lab.setSingleLine(true);
+        lab.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(RING), ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = dp(5);
+        cell.addView(lab, llp);
+
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.rightMargin = dp(12);
+        cell.setLayoutParams(clp);
+        cell.setFocusable(true); cell.setClickable(true);
+        cell.setOnFocusChangeListener((v, has) -> {
+            ring.setSelected(has);
+            lab.setTextColor(Color.parseColor(has ? "#FFFFFF" : "#B9C2CF"));
+        });
+        cell.setOnClickListener(v -> onClick.run());
         return cell;
     }
 

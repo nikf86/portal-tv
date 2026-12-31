@@ -1,8 +1,6 @@
 package com.nik.tvlauncher;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,7 +8,11 @@ import android.provider.Settings;
 import android.widget.CheckBox;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.content.ClipboardManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -25,36 +27,70 @@ import android.widget.Toast;
 
 public class SetupActivity extends Activity {
 
+    private float d;
+
+    // palette
+    private static final int BG_TOP   = 0xFF0B0D11;
+    private static final int BG_BOT   = 0xFF11161E;
+    private static final int TXT      = 0xFFEDF0F4;
+    private static final int TXT_SUB  = 0xFF9AA6B2;
+    private static final int TXT_HINT = 0xFF77828F;
+    private static final int ACCENT   = 0xFF5B9BFF;
+    private static final int FIELD_BG = 0xFF151A22;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (40 * d);
+        d = getResources().getDisplayMetrics().density;
 
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Color.parseColor("#0B0D11"));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-        sv.addView(root);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{BG_TOP, BG_BOT});
+        sv.setBackground(bg);
+        sv.setFillViewport(true);
 
-        root.addView(title("Connect Home Assistant", 26, true, d));
-        root.addView(hint("Reached over Tailscale — no public IP needed.", d));
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setGravity(Gravity.CENTER_HORIZONTAL);
+        wrap.setPadding(px(28), px(28), px(28), px(40));
+        sv.addView(wrap);
 
-        root.addView(title("HA base URL", 15, false, d));
-        final EditText base = field(d);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int colW = Math.min(getResources().getDisplayMetrics().widthPixels - px(56), px(880));
+        wrap.addView(col, new LinearLayout.LayoutParams(colW, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ---- Header ----
+        TextView h1 = new TextView(this);
+        h1.setText("Ρυθμίσεις");
+        h1.setTextColor(TXT);
+        h1.setTextSize(30);
+        h1.setTypeface(h1.getTypeface(), Typeface.BOLD);
+        col.addView(h1);
+        TextView h2 = new TextView(this);
+        h2.setText("My Launcher · σύνδεση, δωμάτια και επιλογές");
+        h2.setTextColor(TXT_SUB);
+        h2.setTextSize(14);
+        h2.setPadding(0, px(4), 0, px(18));
+        col.addView(h2);
+
+        // ================= Home Assistant =================
+        LinearLayout haCard = card(col, "🏠  Home Assistant", "Μέσω Tailscale — δεν χρειάζεται δημόσια IP.");
+
+        haCard.addView(label("Διεύθυνση HA (base URL)"));
+        final EditText base = field();
         base.setHint("http://100.x.x.x:8123");
         base.setText(Prefs.base(this));
-        root.addView(base);
+        haCard.addView(base);
 
-        root.addView(title("Long-lived access token", 15, false, d));
-        final EditText token = field(d);
-        token.setHint("paste token (stored only on this TV)");
+        haCard.addView(label("Long-lived access token"));
+        final EditText token = field();
+        token.setHint("επικόλλησε το token (μένει μόνο σε αυτή την TV)");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         token.setText(Prefs.token(this));
-        root.addView(token);
+        haCard.addView(token);
 
-        final TextView lenLabel = hint("", d);
+        final TextView lenLabel = hint("");
         final Runnable updLen = () -> lenLabel.setText("μήκος: " + token.getText().toString().trim().length() + " χαρακτήρες");
         token.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -66,256 +102,286 @@ public class SetupActivity extends Activity {
         LinearLayout tokRow = new LinearLayout(this);
         tokRow.setOrientation(LinearLayout.HORIZONTAL);
         tokRow.setGravity(Gravity.CENTER_VERTICAL);
-        tokRow.setPadding(0, (int) (8 * d), 0, 0);
-        Button paste = new Button(this);
-        paste.setText("Επικόλληση");
+        tokRow.setPadding(0, px(10), 0, 0);
+        Button paste = btn("Επικόλληση", false);
         paste.setOnClickListener(v -> {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
                 CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(SetupActivity.this);
                 if (t != null && t.length() > 0) {
                     token.setText(t.toString().trim());
-                    Toast.makeText(SetupActivity.this, "Επικολλήθηκε", Toast.LENGTH_SHORT).show();
-                } else Toast.makeText(SetupActivity.this, "Κενό πρόχειρο", Toast.LENGTH_SHORT).show();
-            } else Toast.makeText(SetupActivity.this, "Κενό πρόχειρο", Toast.LENGTH_SHORT).show();
+                    toast("Επικολλήθηκε");
+                } else toast("Κενό πρόχειρο");
+            } else toast("Κενό πρόχειρο");
         });
         tokRow.addView(paste);
-        Button clear = new Button(this);
-        clear.setText("Καθαρισμός");
-        LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp2.leftMargin = (int) (12 * d); clp2.rightMargin = (int) (16 * d);
-        clear.setLayoutParams(clp2);
-        clear.setOnClickListener(v -> token.setText(""));
-        tokRow.addView(clear);
+        Button clearBtn = btn("Καθαρισμός", false);
+        ((LinearLayout.LayoutParams) clearBtn.getLayoutParams()).leftMargin = px(10);
+        ((LinearLayout.LayoutParams) clearBtn.getLayoutParams()).rightMargin = px(14);
+        clearBtn.setOnClickListener(v -> token.setText(""));
+        tokRow.addView(clearBtn);
         tokRow.addView(lenLabel);
-        root.addView(tokRow);
-        root.addView(hint("Δύσκολη πληκτρολόγηση; ενεργοποίησε το εικονίδιο φακέλου στην αρχική και άνοιξε  http://"
-                + FileServer.localIp() + ":" + FileServer.PORT + "/setup  από κινητό/υπολογιστή για επικόλληση.", d));
+        haCard.addView(tokRow);
+        haCard.addView(hint("Δύσκολη πληκτρολόγηση; άνοιξε το εικονίδιο φακέλου στην αρχική και μπες από κινητό/υπολογιστή σε  http://"
+                + FileServer.localIp() + ":" + FileServer.PORT + "/setup  για επικόλληση."));
 
-        root.addView(title("Rooms  (Name=temp_entity,humidity_entity)", 15, false, d));
-        final EditText rooms = field(d);
+        // ================= Rooms =================
+        LinearLayout roomCard = card(col, "🌡️  Δωμάτια", "Μορφή:  Όνομα=temp_entity,humidity_entity  (ένα ανά γραμμή)");
+        final EditText rooms = field();
         rooms.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         rooms.setMinLines(4);
         rooms.setGravity(Gravity.TOP | Gravity.START);
         rooms.setText(Prefs.roomsRaw(this));
-        root.addView(rooms);
+        roomCard.addView(rooms);
 
-        root.addView(title("Launcher", 15, false, d));
+        // ================= Launcher options =================
+        LinearLayout optCard = card(col, "⚙️  Launcher", null);
+        final CheckBox lite = check(optCard, "Λειτουργία χαμηλής μνήμης (απόκρυψη εξερεύνησης αρχείων)", Prefs.lite(this), null);
+        final CheckBox homeOv = check(optCard, "Παράκαμψη κουμπιού Home (για Google TV)", Prefs.homeOverride(this),
+                "Χρειάζεται την υπηρεσία προσβασιμότητας (πιο κάτω). Δεν απενεργοποιεί το εργοστασιακό launcher.");
+        final CheckBox watchTimer = check(optCard, "Καταγραφή χρόνου (Disney+/YouTube)", Prefs.watchTimer(this),
+                "Αθροίζει τον ημερήσιο χρόνο και τον δείχνει στο launcher (μηδενίζεται κάθε μέρα).");
+        final CheckBox watchOverlay = check(optCard, "Εμφάνιση χρόνου πάνω από τις εφαρμογές", Prefs.watchOverlay(this),
+                "Στο Disney+ ίσως κρυφτεί κατά την αναπαραγωγή — όριο του συστήματος.");
+        Button resetWatch = btn("Μηδενισμός χρόνου παρακολούθησης", false);
+        ((LinearLayout.LayoutParams) resetWatch.getLayoutParams()).topMargin = px(12);
+        resetWatch.setOnClickListener(v -> { Prefs.watchReset(this); toast("Ο χρόνος παρακολούθησης μηδενίστηκε"); });
+        optCard.addView(resetWatch);
 
-        final CheckBox lite = new CheckBox(this);
-        lite.setText("Λειτουργία χαμηλής μνήμης (απόκρυψη εξερεύνησης αρχείων)");
-        lite.setTextColor(Color.parseColor("#C8D1DE"));
-        lite.setTextSize(14);
-        lite.setChecked(Prefs.lite(this));
-        root.addView(lite);
-
-        final CheckBox homeOv = new CheckBox(this);
-        homeOv.setText("Παράκαμψη κουμπιού Home (για Google TV)");
-        homeOv.setTextColor(Color.parseColor("#C8D1DE"));
-        homeOv.setTextSize(14);
-        homeOv.setChecked(Prefs.homeOverride(this));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.topMargin = (int) (6 * d);
-        homeOv.setLayoutParams(hlp);
-        root.addView(homeOv);
-        root.addView(hint("Χρειάζεται ενεργοποίηση της υπηρεσίας στις Ρυθμίσεις → Προσβασιμότητα → My Launcher. Δεν απενεργοποιεί το εργοστασιακό launcher.", d));
-
-        final CheckBox watchTimer = new CheckBox(this);
-        watchTimer.setText("Καταγραφή χρόνου παρακολούθησης (Disney+/YouTube)");
-        watchTimer.setTextColor(Color.parseColor("#C8D1DE"));
-        watchTimer.setTextSize(14);
-        watchTimer.setChecked(Prefs.watchTimer(this));
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wlp.topMargin = (int) (6 * d);
-        watchTimer.setLayoutParams(wlp);
-        root.addView(watchTimer);
-        root.addView(hint("Αθροίζει τον ημερήσιο χρόνο σε Disney+ και YouTube και τον δείχνει στο launcher (μηδενίζεται κάθε μέρα). Χρησιμοποιεί την ίδια υπηρεσία προσβασιμότητας.", d));
-
-        final CheckBox watchOverlay = new CheckBox(this);
-        watchOverlay.setText("Εμφάνιση χρόνου πάνω από τις εφαρμογές");
-        watchOverlay.setTextColor(Color.parseColor("#C8D1DE"));
-        watchOverlay.setTextSize(14);
-        watchOverlay.setChecked(Prefs.watchOverlay(this));
-        LinearLayout.LayoutParams wolp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wolp.topMargin = (int) (6 * d);
-        watchOverlay.setLayoutParams(wolp);
-        root.addView(watchOverlay);
-        root.addView(hint("Δείχνει τον συνολικό χρόνο πάνω δεξιά σε κάθε εφαρμογή (όχι στο launcher). Στο Disney+ ίσως κρυφτεί κατά την αναπαραγωγή — όριο του συστήματος.", d));
-
-        Button resetWatch = new Button(this);
-        resetWatch.setText("Μηδενισμός χρόνου παρακολούθησης");
-        LinearLayout.LayoutParams rwlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rwlp.topMargin = (int) (10 * d);
-        resetWatch.setLayoutParams(rwlp);
-        resetWatch.setOnClickListener(v -> {
-            Prefs.watchReset(this);
-            Toast.makeText(this, "Ο χρόνος παρακολούθησης μηδενίστηκε", Toast.LENGTH_SHORT).show();
-        });
-        root.addView(resetWatch);
-
-        final TextView accStatus = hint("", d);
-        root.addView(accStatus);
-
-        final Button accBtn = new Button(this);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        alp.topMargin = (int) (8 * d);
-        accBtn.setLayoutParams(alp);
-
+        // ================= Accessibility =================
+        LinearLayout accCard = card(col, "♿  Προσβασιμότητα", null);
+        final TextView accStatus = hint("");
+        accCard.addView(accStatus);
+        final Button accBtn = btn("", false);
+        ((LinearLayout.LayoutParams) accBtn.getLayoutParams()).topMargin = px(10);
         final Runnable refreshAcc = () -> {
             boolean on = Accessibility.isEnabled(this);
             boolean canSelf = Accessibility.hasWriteSecure(this);
-            accStatus.setText("Υπηρεσία προσβασιμότητας: " + (on ? "Ενεργή" : "Ανενεργή")
-                    + (canSelf ? "  ·  αυτόματη διαχείριση ✓" : "  ·  χειροκίνητη"));
+            accStatus.setText("Υπηρεσία: " + (on ? "Ενεργή ✓" : "Ανενεργή")
+                    + (canSelf ? "  ·  αυτόματη διαχείριση" : "  ·  χειροκίνητη"));
             accBtn.setText(on ? "Απενεργοποίηση υπηρεσίας" : "Ενεργοποίηση υπηρεσίας");
         };
         refreshAcc.run();
-
         accBtn.setOnClickListener(v -> {
             boolean on = Accessibility.isEnabled(this);
             boolean done = on ? Accessibility.disable(this) : Accessibility.enable(this);
             if (!done) {
                 try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
                 catch (Exception e1) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {} }
-                Toast.makeText(this, "Ενεργοποίησε/απενεργοποίησε χειροκίνητα: My Launcher", Toast.LENGTH_LONG).show();
-            } else {
-                Toast.makeText(this, on ? "Απενεργοποιήθηκε" : "Ενεργοποιήθηκε", Toast.LENGTH_SHORT).show();
-            }
+                toast("Ενεργοποίησε/απενεργοποίησε χειροκίνητα: My Launcher");
+            } else toast(on ? "Απενεργοποιήθηκε" : "Ενεργοποιήθηκε");
             refreshAcc.run();
         });
-        root.addView(accBtn);
-        root.addView(hint("Για αυτόματη ενεργοποίηση μετά από κάθε εγκατάσταση, δώσε μία φορά: adb shell pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS", d));
+        accCard.addView(accBtn);
+        accCard.addView(hint("Για αυτόματη διαχείριση δώσε μία φορά με adb:  pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS. Ενεργοποιεί επίσης το κουμπί επανεκκίνησης."));
 
-        Button defBtn = new Button(this);
-        defBtn.setText("Ορισμός ως προεπιλεγμένος launcher");
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dlp.topMargin = (int) (10 * d);
-        defBtn.setLayoutParams(dlp);
+        // ================= Default launcher =================
+        LinearLayout defCard = card(col, "🏡  Προεπιλεγμένος launcher", null);
+        Button defBtn = btn("Ορισμός ως προεπιλεγμένος", false);
         defBtn.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
-            } catch (Exception e1) {
+            try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+            catch (Exception e1) {
                 try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
-                Toast.makeText(this, "Settings → Apps → Default apps → Home app → επίλεξε My Launcher",
-                        Toast.LENGTH_LONG).show();
+                toast("Settings → Apps → Default apps → Home app → My Launcher");
             }
         });
-        root.addView(defBtn);
-        root.addView(hint("Η επιλογή προεπιλογής γίνεται από τον διάλογο της τηλεόρασης, για ασφάλεια.", d));
+        defCard.addView(defBtn);
+        defCard.addView(hint("Η επιλογή προεπιλογής γίνεται από τον διάλογο της τηλεόρασης, για ασφάλεια."));
 
-        root.addView(title("Wireless Debugging (ADB)", 15, false, d));
-        final TextView adbStatus = hint("", d);
+        // ================= Wireless Debugging (ADB) =================
+        LinearLayout adbCard = card(col, "📡  Wireless Debugging (ADB)", null);
+        final TextView adbStatus = hint("");
         updateAdbStatus(adbStatus);
-        root.addView(adbStatus);
-
-        Button adbBtn = new Button(this);
-        adbBtn.setText("Επανεκκίνηση wireless debugging");
-        LinearLayout.LayoutParams adblp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        adblp.topMargin = (int) (10 * d);
-        adbBtn.setLayoutParams(adblp);
+        adbCard.addView(adbStatus);
+        Button adbBtn = btn("Επανεκκίνηση wireless debugging", false);
+        ((LinearLayout.LayoutParams) adbBtn.getLayoutParams()).topMargin = px(10);
         adbBtn.setOnClickListener(v -> {
             if (!AdbTools.hasPermission(this)) {
-                Toast.makeText(this, "Λείπει WRITE_SECURE_SETTINGS. Δώσε μία φορά με adb: pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS",
-                        Toast.LENGTH_LONG).show();
+                toast("Λείπει WRITE_SECURE_SETTINGS. Δώσε με adb: pm grant com.nik.tvlauncher android.permission.WRITE_SECURE_SETTINGS");
                 return;
             }
-            Toast.makeText(this, "Επανεκκίνηση wireless debugging…", Toast.LENGTH_SHORT).show();
+            toast("Επανεκκίνηση wireless debugging…");
             AdbTools.restart(this,
-                    () -> {
-                        Toast.makeText(this, "Έτοιμο. Η θύρα άλλαξε — σύνδεσε ξανά (adb connect IP:θύρα). Δες τη νέα θύρα στις Ρυθμίσεις → Developer options → Wireless debugging.",
-                                Toast.LENGTH_LONG).show();
-                        updateAdbStatus(adbStatus);
-                    },
-                    () -> Toast.makeText(this, "Αποτυχία — έλεγξε το WRITE_SECURE_SETTINGS.", Toast.LENGTH_LONG).show());
+                    () -> { toast("Έτοιμο. Η θύρα άλλαξε — σύνδεσε ξανά (adb connect IP:θύρα)."); updateAdbStatus(adbStatus); },
+                    () -> toast("Αποτυχία — έλεγξε το WRITE_SECURE_SETTINGS."));
         });
-        root.addView(adbBtn);
-        root.addView(hint("Επανεκκινεί την υπηρεσία ADB over Wi-Fi χωρίς root (όπως KeepADB/DevSwitch). Χρήσιμο όταν το adb connect απορρίπτεται. Μετά την επανεκκίνηση αλλάζει η θύρα· ίσως χρειαστεί νέο pair. Ενεργοποιείται ξανά και σε κάθε boot.", d));
+        adbCard.addView(adbBtn);
+        adbCard.addView(hint("Επανεκκινεί το ADB over Wi-Fi χωρίς root. Χρήσιμο όταν το adb connect απορρίπτεται. Μετά αλλάζει η θύρα· ίσως χρειαστεί νέο pair. Ενεργοποιείται ξανά σε κάθε boot."));
 
+        // ================= Save / Cancel =================
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setPadding(0, (int) (24 * d), 0, 0);
-
-        Button save = new Button(this);
-        save.setText("Save");
-        save.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                SharedPreferences.Editor e = Prefs.get(SetupActivity.this).edit();
-                e.putString(Prefs.K_BASE, base.getText().toString().trim());
-                e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
-                e.putString(Prefs.K_ROOMS, rooms.getText().toString());
-                e.putBoolean(Prefs.K_LITE, lite.isChecked());
-                e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
-                e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());
-                e.putBoolean(Prefs.K_WATCH_OVERLAY, watchOverlay.isChecked());
-                e.apply();
-                Toast.makeText(SetupActivity.this, "Saved", Toast.LENGTH_SHORT).show();
-                finish();
-            }
+        btnRow.setPadding(0, px(22), 0, 0);
+        Button save = btn("Αποθήκευση", true);
+        save.setOnClickListener(v -> {
+            SharedPreferences.Editor e = Prefs.get(SetupActivity.this).edit();
+            e.putString(Prefs.K_BASE, base.getText().toString().trim());
+            e.putString(Prefs.K_TOKEN, token.getText().toString().trim());
+            e.putString(Prefs.K_ROOMS, rooms.getText().toString());
+            e.putBoolean(Prefs.K_LITE, lite.isChecked());
+            e.putBoolean(Prefs.K_HOME_OVERRIDE, homeOv.isChecked());
+            e.putBoolean(Prefs.K_WATCH_TIMER, watchTimer.isChecked());
+            e.putBoolean(Prefs.K_WATCH_OVERLAY, watchOverlay.isChecked());
+            e.apply();
+            toast("Αποθηκεύτηκε");
+            finish();
         });
         btnRow.addView(save);
-
-        Button cancel = new Button(this);
-        cancel.setText("Cancel");
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.leftMargin = (int) (16 * d);
-        cancel.setLayoutParams(clp);
-        cancel.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { finish(); }
-        });
+        Button cancel = btn("Άκυρο", false);
+        ((LinearLayout.LayoutParams) cancel.getLayoutParams()).leftMargin = px(14);
+        cancel.setOnClickListener(v -> finish());
         btnRow.addView(cancel);
-        root.addView(btnRow);
+        col.addView(btnRow);
 
         setContentView(sv);
         base.requestFocus();
     }
 
+    // ---------- styled building blocks ----------
+
+    private LinearLayout card(LinearLayout parent, String titleText, String subText) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(0x14FFFFFF);               // subtle frosted panel
+        g.setCornerRadius(px(18));
+        g.setStroke(px(1), 0x1FFFFFFF);
+        c.setBackground(g);
+        c.setPadding(px(20), px(16), px(20), px(18));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = px(16);
+        parent.addView(c, lp);
+
+        TextView t = new TextView(this);
+        t.setText(titleText);
+        t.setTextColor(TXT);
+        t.setTextSize(17);
+        t.setTypeface(t.getTypeface(), Typeface.BOLD);
+        c.addView(t);
+        if (subText != null) {
+            TextView s = new TextView(this);
+            s.setText(subText);
+            s.setTextColor(TXT_SUB);
+            s.setTextSize(12);
+            s.setPadding(0, px(3), 0, px(4));
+            c.addView(s);
+        }
+        return c;
+    }
+
+    private TextView label(String t) {
+        TextView tv = new TextView(this);
+        tv.setText(t);
+        tv.setTextColor(TXT_SUB);
+        tv.setTextSize(13);
+        tv.setPadding(0, px(14), 0, px(6));
+        return tv;
+    }
+
+    private TextView hint(String t) {
+        TextView tv = new TextView(this);
+        tv.setText(t);
+        tv.setTextColor(TXT_HINT);
+        tv.setTextSize(12);
+        tv.setPadding(0, px(8), 0, 0);
+        tv.setLineSpacing(px(2), 1f);
+        return tv;
+    }
+
+    private EditText field() {
+        EditText e = new EditText(this);
+        e.setTextColor(TXT);
+        e.setHintTextColor(0xFF5E6772);
+        e.setTextSize(15);
+        e.setPadding(px(14), px(12), px(14), px(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(FIELD_BG);
+        g.setCornerRadius(px(10));
+        g.setStroke(px(1), 0x22FFFFFF);
+        GradientDrawable gf = new GradientDrawable();
+        gf.setShape(GradientDrawable.RECTANGLE);
+        gf.setColor(FIELD_BG);
+        gf.setCornerRadius(px(10));
+        gf.setStroke(px(2), ACCENT);
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, gf);
+        sl.addState(new int[]{}, g);
+        e.setBackground(sl);
+        e.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return e;
+    }
+
+    private CheckBox check(LinearLayout parent, String text, boolean checked, String hintText) {
+        final CheckBox cb = new CheckBox(this);
+        cb.setText(text);
+        cb.setTextColor(0xFFD2DAE4);
+        cb.setTextSize(14);
+        cb.setChecked(checked);
+        cb.setPadding(px(8), px(8), px(8), px(8));
+        cb.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(4);
+        cb.setLayoutParams(lp);
+        // visible focus highlight on TV
+        GradientDrawable f = new GradientDrawable();
+        f.setShape(GradientDrawable.RECTANGLE);
+        f.setColor(0x225B9BFF);
+        f.setCornerRadius(px(8));
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, f);
+        sl.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0x00000000));
+        cb.setBackground(sl);
+        parent.addView(cb);
+        if (hintText != null) parent.addView(hint(hintText));
+        return cb;
+    }
+
+    private Button btn(String text, boolean primary) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTextColor(primary ? 0xFFFFFFFF : 0xFFD2DAE4);
+        b.setPadding(px(22), px(12), px(22), px(12));
+        int base    = primary ? 0xFF2E6AD6 : 0xFF1B2330;
+        int focus   = primary ? 0xFF4C8DFF : 0xFF26324A;
+        int press   = primary ? 0xFF234F9E : 0xFF141A24;
+        int r = px(12);
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, roundFill(focus, r, ACCENT, px(2)));
+        sl.addState(new int[]{android.R.attr.state_pressed}, roundFill(press, r, 0, 0));
+        sl.addState(new int[]{}, roundFill(base, r, primary ? 0 : 0x33FFFFFF, primary ? 0 : px(1)));
+        b.setBackground(sl);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(2);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private GradientDrawable roundFill(int fill, int radius, int stroke, int strokeW) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(fill);
+        g.setCornerRadius(radius);
+        if (strokeW > 0) g.setStroke(strokeW, stroke);
+        return g;
+    }
+
     private void updateAdbStatus(TextView tv) {
         boolean perm = AdbTools.hasPermission(this);
         boolean on = AdbTools.wifiDebugOn(this);
-        String s;
-        if (!perm) s = "Κατάσταση: δεν δόθηκε WRITE_SECURE_SETTINGS (η επανεκκίνηση δεν θα δουλέψει).";
-        else s = "Κατάσταση: wireless debugging " + (on ? "ΕΝΕΡΓΟ" : "ΑΝΕΝΕΡΓΟ") + ".";
-        tv.setText(s);
+        tv.setText(!perm
+                ? "Κατάσταση: δεν δόθηκε WRITE_SECURE_SETTINGS (η επανεκκίνηση δεν θα δουλέψει)."
+                : "Κατάσταση: wireless debugging " + (on ? "ΕΝΕΡΓΟ ✓" : "ΑΝΕΝΕΡΓΟ") + ".");
     }
 
-    private TextView title(String t, int sp, boolean bold, float d) {
-        TextView tv = new TextView(this);
-        tv.setText(t);
-        tv.setTextColor(bold ? Color.parseColor("#EDF0F4") : Color.parseColor("#9AA6B2"));
-        tv.setTextSize(sp);
-        tv.setPadding(0, (int) (18 * d), 0, (int) (6 * d));
-        if (bold) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
-        return tv;
-    }
+    private int px(int dp) { return (int) (dp * d); }
 
-    private TextView hint(String t, float d) {
-        TextView tv = new TextView(this);
-        tv.setText(t);
-        tv.setTextColor(Color.parseColor("#6E7A88"));
-        tv.setTextSize(12);
-        return tv;
-    }
-
-    private EditText field(float d) {
-        EditText e = new EditText(this);
-        e.setTextColor(Color.parseColor("#EDF0F4"));
-        e.setHintTextColor(Color.parseColor("#5E6772"));
-        e.setTextSize(15);
-        e.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-        e.setBackgroundColor(Color.parseColor("#1A1F28"));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                (int) (640 * d > getResources().getDisplayMetrics().widthPixels
-                        ? ViewGroup.LayoutParams.MATCH_PARENT : 640 * d),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        e.setLayoutParams(lp);
-        return e;
-    }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }
