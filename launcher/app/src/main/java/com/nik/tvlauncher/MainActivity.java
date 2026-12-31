@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
 
     private TextView clockTv, dateTv, watchTv;
     private ImageButton audioBtn, netBtn, tsBtn, speedBtn, settingsBtn, filesBtn;
+    private ConnectivityManager.NetworkCallback netCb;
     private LinearLayout filePill;
     private FileServer fileServer;
     private boolean fileServerOn = false;
@@ -889,9 +890,35 @@ public class MainActivity extends Activity {
         statusLoop.run();
         roomLoop.run();
         weatherLoop.run();
+        registerNetCb();
+    }
+
+    // React the instant the connection changes, instead of waiting for the 10s poll.
+    private void registerNetCb() {
+        if (netCb != null) return;
+        try {
+            final ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { ui.post(() -> updateStatus()); }
+                @Override public void onLost(Network n) { ui.post(() -> updateStatus()); }
+                @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { ui.post(() -> updateStatus()); }
+            };
+            cm.registerDefaultNetworkCallback(netCb);
+        } catch (Throwable t) { netCb = null; }
+    }
+
+    private void unregisterNetCb() {
+        if (netCb == null) return;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(netCb);
+        } catch (Throwable ignored) { }
+        netCb = null;
     }
 
     private void stopLoops() {
+        unregisterNetCb();
         ui.removeCallbacks(clockTick);
         ui.removeCallbacks(statusLoop);
         ui.removeCallbacks(roomLoop);
